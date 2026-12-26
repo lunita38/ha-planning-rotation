@@ -1,0 +1,36 @@
+# Changelog
+
+## 1.2
+
+- **Plus aucun code écrit dans l'intégration** : toutes les règles par défaut disparaissent. Chaque règle se déclare dans « Configurer » avec, en plus : un **rôle particulier** (forfait à part, congé, arrêt, repos collé aux congés), un **groupe** de l'année, un **nom affiché** et une **couleur**. Le réglage « code du forfait compté à part » est remplacé par le rôle « à part ». **À refaire après mise à jour** : saisir ses règles.
+- README mis à jour.
+- Plusieurs codes ne sont plus dans les règles par défaut : à déclarer dans « Configurer ».
+- Correctif : le menu « Configurer » s'affichait sans texte (une accolade non échappée dans l'aide « Ajouter une règle » invalidait toutes les traductions).
+
+## 1.1
+
+- Chaque paramètre de « Configurer » a maintenant une explication de ce sur quoi il agit.
+- Les « annexes » (heures informatives, non payées) remplacent un nom trop personnel dans le code, les libellés et les commandes. **À refaire après mise à jour** : rouvrir « Configurer » et re-sélectionner les calendriers annexes ; l'ancien capteur du mois devient « Heures annexes du mois » (nouvelle entité).
+- Les codes personnels (forfait court, activités annexes, gardes à étiquette propre) ne sont plus écrits dans le code : ils se déclarent dans « Configurer » (règles avec couleur facultative, famille « annexe », réglage « Code du forfait compté à part »). **À refaire après mise à jour** : voir la liste donnée dans la PR.
+
+## 1.0
+
+- Commandes WebSocket `rotation/month`, `rotation/year` et `rotation/grid` : détail du mois, de l'année et événements de la grille pour les cartes du tableau (mêmes résultats que l'ancien JS, vérifiés par comparaison).
+- Les événements portent aussi leur lieu.
+
+- Capteurs du mois en cours : heures, primes (nuit, week-end), annexes, heures théoriques, écart, mercredis travaillés, vendredis de nuit, week-ends complets et incomplets (liste des jours en attribut).
+
+## 0.2.1
+
+- Icône et logo (clair et sombre) de l'intégration.
+
+## 0.2.0
+
+- **Règles de comptage réglables** dans Configurer : réglages chiffrés (heures d'un férié, théoriques, seuils 60 h et 37 h 30, événement exclu au-delà de N h, début et fin de nuit) et règles par code (ajouter, modifier, supprimer) : heures sur la durée, forfait par jour, aucune heure ou ignoré ; compte ou non pour les primes ; famille. 
+- Totaux de l'année et correctif des jours fériés sur une plage de plusieurs années.
+- Le capteur d'alerte s'appelle « Alerte heures sur 7 jours » (le seuil est réglable).
+- **Changement de comportement** : un événement de congé ou d'arrêt chronométré (pas en journée entière) compte maintenant son forfait de 7 h 30, au lieu de sa durée.
+
+## 0.1.1
+
+- Calcul des heures du planning (port du JavaScript de la vue gardes) et premiers capteurs : heures sur 7 jours glissants, alerte au-delà de 60 h, prochaine garde.

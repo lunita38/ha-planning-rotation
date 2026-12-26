@@ -1,0 +1,12 @@
+{
+  "domain": "rotation",
+  "name": "Rotation",
+  "codeowners": ["@lunita38"],
+  "config_flow": true,
+  "dependencies": ["calendar"],
+  "documentation": "https://github.com/lunita38/ha-planning-rotation",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/lunita38/ha-planning-rotation/issues",
+  "version": "1.2.0"
+}
