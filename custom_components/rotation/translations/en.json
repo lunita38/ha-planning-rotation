@@ -1,0 +1,164 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Rotation",
+        "description": "Choisis les calendriers du planning.",
+        "data": {
+          "gardes": "Calendriers de gardes",
+          "reunions": "Calendriers de réunions",
+          "annexe": "Calendriers annexes (informatifs)",
+          "feries": "Calendriers de jours fériés"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Rotation est déjà configurée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Rotation",
+        "description": "Choisis ce que tu veux changer. Chaque choix s'enregistre et ferme l'écran : rouvre « Configurer » pour en faire un autre.",
+        "menu_options": {
+          "calendriers": "Calendriers",
+          "reglages": "Réglages chiffrés (heures, seuils, nuit)",
+          "regle_ajouter": "Ajouter une règle de code",
+          "regle_modifier": "Modifier une règle de code",
+          "regle_supprimer": "Supprimer une règle de code"
+        }
+      },
+      "calendriers": {
+        "title": "Calendriers",
+        "data": {
+          "gardes": "Calendriers de gardes",
+          "reunions": "Calendriers de réunions",
+          "annexe": "Calendriers annexes (informatifs)",
+          "feries": "Calendriers de jours fériés"
+        },
+        "data_description": {
+          "gardes": "Calendriers où tu notes tes gardes et tes congés. Leurs heures comptent dans les totaux, les primes et l'alerte sur 7 jours.",
+          "reunions": "Calendriers de réunions. Leurs heures comptent, avec les gardes, sans double compte quand elles se chevauchent (la garde l'emporte).",
+          "annexe": "Calendriers d'activités à titre informatif : leurs heures sont affichées à part, ne comptent ni dans le total des heures ni dans les primes.",
+          "feries": "Calendrier des jours fériés. Un férié en semaine non travaillé ajoute les heures réglées dans « Réglages chiffrés »."
+        }
+      },
+      "reglages": {
+        "title": "Réglages chiffrés",
+        "description": "Heures comptées pour un jour férié, seuils d'alerte, durée maximale d'un événement et plage horaire de nuit.",
+        "data": {
+          "ferie_h": "Heures d'un jour férié non travaillé",
+          "ferie_weekend": "Compter aussi les fériés de week-end",
+          "theo_h": "Heures théoriques par jour ouvré",
+          "roll_max_h": "Alerte au-delà de (heures sur 7 jours glissants)",
+          "week_max_h": "Semaine chargée au-delà de (heures)",
+          "max_h": "Événement exclu au-delà de (heures)",
+          "night_from": "Début de la nuit (heure)",
+          "night_to": "Fin de la nuit (heure)"
+        },
+        "data_description": {
+          "ferie_h": "Heures ajoutées au total pour un jour férié où tu n'as ni heures ni forfait.",
+          "ferie_weekend": "Si coché, un férié tombant un samedi ou un dimanche ajoute aussi ses heures ; sinon seuls les fériés de semaine comptent.",
+          "theo_h": "Heures attendues par jour ouvré (hors fériés). Sert à calculer les heures théoriques du mois et l'écart.",
+          "roll_max_h": "Au-delà de ce nombre d'heures sur 7 jours glissants, l'alerte s'allume (capteur « Alerte heures sur 7 jours »).",
+          "week_max_h": "Une semaine qui dépasse ce nombre d'heures est mise en valeur dans la grille et les cartes.",
+          "max_h": "Un événement plus long que cette durée est ignoré (souvent une erreur de saisie ou une journée entière).",
+          "night_from": "Heure à partir de laquelle une garde compte pour la prime de nuit.",
+          "night_to": "Heure jusqu'à laquelle une garde compte pour la prime de nuit (le début de la nuit suivante recommence à l'heure ci-dessus)."
+        }
+      },
+      "regle_ajouter": {
+        "title": "Ajouter une règle",
+        "description": "Le code est le titre de l'événement (par exemple CONGE ou REUNION). Un code qui finit par * vaut pour tous ceux qui commencent ainsi (ARRET* vaut pour ARRET 1, ARRET 2…).",
+        "data": {
+          "code": "Code",
+          "mode": "Comportement",
+          "heures": "Heures (forfait par jour)",
+          "prime": "Compte pour les primes de nuit et de week-end",
+          "famille": "Famille d'affichage",
+          "couleur": "Couleur (#RRGGBB, facultatif)",
+          "role": "Rôle particulier",
+          "groupe": "Groupe dans l'année (facultatif)",
+          "libelle": "Nom affiché (facultatif)"
+        },
+        "data_description": {
+          "code": "Titre exact de l'événement dans le calendrier, sans tenir compte des majuscules. Un code qui finit par * vaut pour tous ceux qui commencent ainsi.",
+          "mode": "Durée : les heures sont celles de l'événement. Forfait : un nombre d'heures fixe par jour. Aucune heure : l'événement est affiché mais ne compte pas. Ignoré : comme s'il n'existait pas.",
+          "heures": "Utilisé seulement pour le mode forfait : nombre d'heures comptées par jour, une seule fois même s'il y a plusieurs événements.",
+          "prime": "Pour le mode durée : si coché, les heures de nuit et de week-end de cet événement comptent pour les primes.",
+          "famille": "Où le code apparaît dans les totaux par type. Garde, Repos/congé/arrêt, Autre, ou Annexe pour des heures informatives présentées à part.",
+          "couleur": "Couleur de l'événement dans les cartes, au format #RRGGBB. Vide = couleur par défaut de la famille.",
+          "role": "Aucun pour un code ordinaire. À part : forfait affiché sur sa propre ligne. Congé : bande de congé de la grille et total des congés. Arrêt : bande d'arrêt et total des arrêts. Repos collé : repos rattaché aux congés voisins.",
+          "groupe": "Nom du groupe où les gardes de ce code sont additionnées dans les types de l'année (par exemple « Nuits »). Vide = une ligne par code.",
+          "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même."
+        }
+      },
+      "regle_modifier": {
+        "title": "Modifier une règle",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "regle_modifier_form": {
+        "title": "Règle {code}",
+        "data": {
+          "mode": "Comportement",
+          "heures": "Heures (forfait par jour)",
+          "prime": "Compte pour les primes de nuit et de week-end",
+          "famille": "Famille d'affichage",
+          "couleur": "Couleur (#RRGGBB, facultatif)",
+          "role": "Rôle particulier",
+          "groupe": "Groupe dans l'année (facultatif)",
+          "libelle": "Nom affiché (facultatif)"
+        },
+        "data_description": {
+          "mode": "Durée : les heures sont celles de l'événement. Forfait : un nombre d'heures fixe par jour. Aucune heure : l'événement est affiché mais ne compte pas. Ignoré : comme s'il n'existait pas.",
+          "heures": "Utilisé seulement pour le mode forfait : nombre d'heures comptées par jour, une seule fois même s'il y a plusieurs événements.",
+          "prime": "Pour le mode durée : si coché, les heures de nuit et de week-end de cet événement comptent pour les primes.",
+          "famille": "Où le code apparaît dans les totaux par type. Garde, Repos/congé/arrêt, Autre, ou Annexe pour des heures informatives présentées à part.",
+          "couleur": "Couleur de l'événement dans les cartes, au format #RRGGBB. Vide = couleur par défaut de la famille.",
+          "role": "Aucun pour un code ordinaire. À part : forfait affiché sur sa propre ligne. Congé : bande de congé de la grille et total des congés. Arrêt : bande d'arrêt et total des arrêts. Repos collé : repos rattaché aux congés voisins.",
+          "groupe": "Nom du groupe où les gardes de ce code sont additionnées dans les types de l'année (par exemple « Nuits »). Vide = une ligne par code.",
+          "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même."
+        }
+      },
+      "regle_supprimer": {
+        "title": "Supprimer une règle",
+        "description": "Le code reviendra au comportement par défaut : heures calculées sur la durée.",
+        "data": {
+          "code": "Code"
+        }
+      }
+    },
+    "error": {
+      "code_vide": "Le code est obligatoire."
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "duree": "Heures = durée de l'événement",
+        "forfait": "Forfait d'heures par jour",
+        "aucune": "Aucune heure",
+        "exclu": "Ignoré"
+      }
+    },
+    "famille": {
+      "options": {
+        "garde": "Garde",
+        "repos": "Repos, congé, arrêt",
+        "autre": "Autre"
+      }
+    },
+    "role": {
+      "options": {
+        "aucun": "Aucun",
+        "court": "À part (forfait sur sa propre ligne)",
+        "conge": "Congé",
+        "arret": "Arrêt",
+        "accole": "Repos collé aux congés"
+      }
+    }
+  }
+}
