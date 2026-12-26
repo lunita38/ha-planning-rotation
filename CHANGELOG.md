@@ -1,5 +1,9 @@
 # Changelog
 
+## À venir
+
+- Correctif : un même jour de congé écrit de deux façons (par exemple « CA » et « [CA] », dans deux calendriers) n'est plus compté deux fois. Idem pour le forfait « à part » et l'arrêt.
+
 ## 1.2
 
 - **Plus aucun code écrit dans l'intégration** : toutes les règles par défaut disparaissent. Chaque règle se déclare dans « Configurer » avec, en plus : un **rôle particulier** (forfait à part, congé, arrêt, repos collé aux congés), un **groupe** de l'année, un **nom affiché** et une **couleur**. Le réglage « code du forfait compté à part » est remplacé par le rôle « à part ». **À refaire après mise à jour** : saisir ses règles.

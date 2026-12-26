@@ -114,3 +114,10 @@ def test_resume_du_mois():
     assert m["heures"] == 10 + 7.5 and m["jours_ouvres"] == 22 and m["theorique"] == 154
     assert m["mercredis"] == ["2026-12-02"] and m["ecart"] == 17.5 - 154
 
+
+
+def test_variantes_d_un_meme_conge_comptees_une_fois():
+    st = _dc.replace(ST, rules={**ST.rules, "CA": en.Rule("forfait", 7.5, False, "repos", role="conge")})
+    cong = lambda s: {"src": "garde", "summary": s, "start": {"date": "2026-12-07"}, "end": {"date": "2026-12-08"}}
+    t = en.year_totals([cong("CONGE"), cong("CA")], 2026, st)
+    assert t["ca"] == 7.5

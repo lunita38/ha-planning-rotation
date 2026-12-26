@@ -307,7 +307,12 @@ def compute(events: list[dict], first: str, last: str, settings: Settings | None
                     span = [k0]
                 for k in span:
                     if lo <= k <= hi:
-                        get(k).forfaits[key] = rule.heures
+                        day = get(k)
+                        if rule.role in ("court", "conge", "arret"):
+                            # variantes d'écriture d'un même rôle (« CA » et « [CA] ») : un seul forfait par jour
+                            for other in [c for c in day.forfaits if c != key and day.roles.get(c) == rule.role]:
+                                del day.forfaits[other]
+                        day.forfaits[key] = rule.heures
                 continue
             if all_day:
                 continue
