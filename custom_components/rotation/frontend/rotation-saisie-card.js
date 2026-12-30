@@ -214,7 +214,7 @@ class RotationSaisieCard extends HTMLElement {
     const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
     const dt = parse(k);
     return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
-      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", bandCode: (atEv ? atEv.summary : ((evs.find((e) => (this._rule(e.summary) || {}).role === "conge") || {}).summary || "")), others, note: notes.map((e) => e.summary).join(" · "), main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
+      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", bandCode: (atEv ? atEv.summary : ((evs.find((e) => (this._rule(e.summary) || {}).role === "conge") || evs.find((e) => (this._rule(e.summary) || {}).role === "accole") || {}).summary || "")), others, note: notes.map((e) => e.summary).join(" · "), main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
       extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
   }
   _cellHtml(d, idx, days) {

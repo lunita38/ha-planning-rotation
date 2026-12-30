@@ -2,7 +2,7 @@
 
 ## À venir
 
-- Carte de saisie : dans un bandeau (arrêt, congé), un libellé par série de jours au même code ; un nouveau code qui commence dans le bandeau a son propre libellé, le bandeau restant continu.
+- Carte de saisie : dans un bandeau (arrêt, congé), un libellé par série de jours au même code ; un nouveau code (y compris [RC], code sans heure comptée) a son propre libellé, le bandeau restant continu.
 
 - Carte de saisie, fenêtre du jour : les pastilles de code (événements du jour, « Ajouter un code », raccourcis) reprennent le style des cases de la grille (pleine, contour pour les repos, pointillé pour les provisoires). Le formulaire d'ajout choisit d'abord la catégorie de calendrier (gardes, réunions, annexe), puis le calendrier de cette catégorie.
 
