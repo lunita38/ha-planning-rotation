@@ -28,6 +28,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_config_set)
     websocket_api.async_register_command(hass, ws_saisie_data)
     websocket_api.async_register_command(hass, ws_saisie_action)
+    websocket_api.async_register_command(hass, ws_recopie)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "rotation/month", vol.Required("month"): str})
@@ -288,6 +289,27 @@ async def ws_saisie_action(hass, connection, msg):
         else:
             res = await async_action_evenement(hass, dict(msg))
     except (HomeAssistantError, vol.Invalid, ValueError, KeyError) as err:
+        connection.send_error(msg["id"], "action_failed", str(err))
+        return
+    connection.send_result(msg["id"], res)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "rotation/recopie",
+    vol.Required("source"): str, vol.Required("cible"): str,
+    vol.Required("debut"): str, vol.Required("fin"): str,
+    vol.Optional("ecrire", default=False): bool,
+    vol.Optional("options", default={}): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_recopie(hass, connection, msg):
+    """Rapport ou recopie entre deux calendriers (onglet Recopie du panneau) : même logique que le service."""
+    from homeassistant.exceptions import HomeAssistantError
+    data = {**msg["options"], "source": msg["source"], "cible": msg["cible"], "debut": msg["debut"],
+            "fin": msg["fin"], "ecrire": msg["ecrire"]}
+    try:
+        res = await hass.services.async_call("rotation", "recopier_calendrier", data, blocking=True, return_response=True)
+    except (HomeAssistantError, vol.Invalid, ValueError) as err:
         connection.send_error(msg["id"], "action_failed", str(err))
         return
     connection.send_result(msg["id"], res)

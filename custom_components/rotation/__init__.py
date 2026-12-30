@@ -124,16 +124,27 @@ async def _async_recopier(call: ServiceCall) -> dict:
     first, last = d["debut"], d["fin"]
     if last < first:
         raise HomeAssistantError("La date de fin est avant la date de début.")
-    src = await _fetch(hass, d["source"], first, last)
+    deplacer = d.get("mode") == "deplacer"
+    src = await (_fetch_with_uid if deplacer else _fetch)(hass, d["source"], first, last)
     dst = await _fetch(hass, d["cible"], first, last)
     p = recopie.plan(src, dst, code_apres_nuit=d.get("code_apres_nuit") or None, duree_h=d.get("duree_h"),
-                     codes_exclus=d.get("codes_exclus"))
-    crees = 0
+                     codes_exclus=d.get("codes_exclus"), codes_inclus=d.get("codes_inclus"),
+                     controles=d.get("controles"), forcer=d.get("forcer"),
+                     garder_details=d.get("garder_details", True), inclure_journee=d.get("inclure_journee", True))
+    crees = supprimes = 0
     if d["ecrire"]:
         for e in p["a_creer"]:
             await hass.services.async_call(
                 "calendar", "create_event", _create_fields(d["cible"], e), blocking=True)
             crees += 1
+        if deplacer:
+            # retiré de la source seulement ce qui est maintenant dans la cible
+            source_ent = _calendar_entity(hass, d["source"])
+            for e in p["traites"]:
+                if not e.get("uid"):
+                    raise HomeAssistantError("Événement sans identifiant : suppression impossible.")
+                await source_ent.async_delete_event(e["uid"], e.get("recurrence_id"))
+                supprimes += 1
 
     def brief(e):
         r = {"jour": _iso(e["start"])[:10], "titre": e["summary"], "debut": _iso(e["start"]), "fin": _iso(e["end"])}
@@ -145,6 +156,7 @@ async def _async_recopier(call: ServiceCall) -> dict:
         par_mois[_iso(e["start"])[:7]] = par_mois.get(_iso(e["start"])[:7], 0) + 1
     return {"mode": "ecriture" if d["ecrire"] else "rapport", "source": len(src), "deja_present": p["deja_present"], "exclus": p["exclus"],
             "a_creer": len(p["a_creer"]), "crees": crees, "a_creer_par_mois": par_mois,
+            "a_supprimer": len(p["traites"]) if deplacer else 0, "supprimes": supprimes,
             "suspects": [brief(e) for e in p["suspects"]],
             "exemples": [brief(e) for e in p["a_creer"][:20]]}
 
@@ -420,7 +432,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 vol.Optional("ecrire", default=False): bool,
                 vol.Optional("code_apres_nuit"): str,
                 vol.Optional("duree_h"): vol.Coerce(float),
-                vol.Optional("codes_exclus"): [str]}),
+                vol.Optional("codes_exclus"): [str],
+                vol.Optional("codes_inclus"): [str],
+                vol.Optional("mode", default="copier"): vol.In(["copier", "deplacer"]),
+                vol.Optional("controles"): [vol.Schema({
+                    vol.Required("codes"): [str], vol.Optional("un_par_jour", default=False): bool,
+                    vol.Optional("duree_h"): vol.Coerce(float), vol.Optional("apres"): str})],
+                vol.Optional("forcer"): [str],
+                vol.Optional("garder_details", default=True): bool,
+                vol.Optional("inclure_journee", default=True): bool}),
             supports_response=SupportsResponse.OPTIONAL)
     coordinator = RotationCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
