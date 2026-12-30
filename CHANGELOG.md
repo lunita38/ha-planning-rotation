@@ -1,5 +1,9 @@
 # Changelog
 
+## À venir
+
+- Détail des heures : les codes de repos « accolés » aux congés (journée entière) apparaissent de nouveau dans la liste du jour.
+
 ## 1.3.0
 
 Saisie et édition directement dans l'agenda. Cette version regroupe les préversions 1.3.0-beta1 à beta12 (détail ci-dessous).
