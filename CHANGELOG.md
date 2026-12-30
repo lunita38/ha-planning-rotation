@@ -1,6 +1,6 @@
 # Changelog
 
-## À venir
+## 1.3.0-beta8
 
 - **Carte de saisie** `custom:rotation-saisie-card` (chargée automatiquement par l'intégration) : grille des semaines cliquable. Un appui sur un jour ouvre une feuille avec ses événements (correction, suppression), le prénom et l'ajout d'un code. Mode rapide : choisir un code puis toucher des jours ; la gomme vide un jour. Bouton « + » pour un autre événement (calendrier au choix). Repère orange « ? » quand un code qui exige un prénom n'en a pas.
 - Commandes WebSocket `rotation/saisie_data` (lecture) et `rotation/saisie_action` (écritures, administrateur).
