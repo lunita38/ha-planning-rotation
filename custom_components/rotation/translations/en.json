@@ -193,6 +193,10 @@
         "duree_h": {
           "name": "Duration of that code",
           "description": "Expected duration in hours."
+        },
+        "codes_exclus": {
+          "name": "Codes to skip",
+          "description": "Codes skipped."
         }
       }
     }

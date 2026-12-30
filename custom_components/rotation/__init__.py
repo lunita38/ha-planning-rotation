@@ -50,7 +50,8 @@ async def _async_recopier(call: ServiceCall) -> dict:
         raise HomeAssistantError("La date de fin est avant la date de début.")
     src = await _fetch(hass, d["source"], first, last)
     dst = await _fetch(hass, d["cible"], first, last)
-    p = recopie.plan(src, dst, code_apres_nuit=d.get("code_apres_nuit") or None, duree_h=d.get("duree_h"))
+    p = recopie.plan(src, dst, code_apres_nuit=d.get("code_apres_nuit") or None, duree_h=d.get("duree_h"),
+                     codes_exclus=d.get("codes_exclus"))
     crees = 0
     if d["ecrire"]:
         for e in p["a_creer"]:
@@ -66,7 +67,7 @@ async def _async_recopier(call: ServiceCall) -> dict:
     par_mois: dict[str, int] = {}
     for e in p["a_creer"]:
         par_mois[_iso(e["start"])[:7]] = par_mois.get(_iso(e["start"])[:7], 0) + 1
-    return {"mode": "ecriture" if d["ecrire"] else "rapport", "source": len(src), "deja_present": p["deja_present"],
+    return {"mode": "ecriture" if d["ecrire"] else "rapport", "source": len(src), "deja_present": p["deja_present"], "exclus": p["exclus"],
             "a_creer": len(p["a_creer"]), "crees": crees, "a_creer_par_mois": par_mois,
             "suspects": [brief(e) for e in p["suspects"]],
             "exemples": [brief(e) for e in p["a_creer"][:20]]}
@@ -83,7 +84,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 vol.Required("fin"): vol.Coerce(date.fromisoformat),
                 vol.Optional("ecrire", default=False): bool,
                 vol.Optional("code_apres_nuit"): str,
-                vol.Optional("duree_h"): vol.Coerce(float)}),
+                vol.Optional("duree_h"): vol.Coerce(float),
+                vol.Optional("codes_exclus"): [str]}),
             supports_response=SupportsResponse.OPTIONAL)
     coordinator = RotationCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()

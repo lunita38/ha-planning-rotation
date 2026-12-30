@@ -193,6 +193,10 @@
         "duree_h": {
           "name": "Durée de ce code",
           "description": "Durée attendue en heures (ex. 3)."
+        },
+        "codes_exclus": {
+          "name": "Codes à ne pas recopier",
+          "description": "Codes ignorés (ex. SPam, SPsoi), déjà présents ailleurs."
         }
       }
     }
