@@ -115,8 +115,8 @@ class RotationSaisieCard extends HTMLElement {
       h += `<div class="row">${days.slice(w * 7, w * 7 + 7).map((d, i) => this._cellHtml(d, w * 7 + i, days)).join("")}</div>`;
     }
     h += `</div><div class="tools">
-      <button class="gom ${act && act.type === "gomme" ? "on" : ""}" data-a="gomme" title="Vider un jour"><ha-icon icon="mdi:eraser"></ha-icon>Gomme</button>
-      ${act ? `<button class="stopb" data-a="stop">✕ Terminer</button>` : '<span class="tip">Touche un code, puis les jours</span>'}
+      <button class="gom ${act && act.type === "gomme" ? "on" : ""}" data-a="gomme" title="Vider un jour"><ha-icon icon="mdi:eraser"></ha-icon></button>
+      ${act ? `<button class="stopb" data-a="stop">✕ Terminer</button>` : '<span class="tip">Gomme ou code, puis touche les jours</span>'}
     </div><div class="pal2">${pal.map(chipHtml).join("")}</div>${this._toast ? `<div class="toast">${esc(this._toast)}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
     h += this._sheetHtml() + `</ha-card>`;
     root.innerHTML = h;
@@ -375,8 +375,8 @@ class RotationSaisieCard extends HTMLElement {
     .ev{display:block;background:color-mix(in srgb,var(--c) 30%,transparent);border-left:3px solid var(--c);border-radius:4px;font-size:10px;line-height:1.25;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ev.big{display:inline-block;font-size:13px;padding:2px 6px;max-width:100%}
     .chip.sm{padding:3px 9px;font-size:12px}.head{padding:0 2px 4px}.ic{font-size:20px;padding:0 8px}.plus{width:30px;height:30px;font-size:19px}
     .tools{display:flex;align-items:center;gap:8px;padding:6px 4px 2px}
-    .gom{display:inline-flex;align-items:center;gap:4px;border:2px dashed #e53935;background:color-mix(in srgb,#e53935 12%,transparent);color:#e53935;border-radius:8px;padding:4px 10px;font-weight:700;font-size:12.5px}
-    .gom ha-icon{--mdc-icon-size:17px}.gom.on{background:#e53935;color:#fff;border-style:solid}
+    .gom{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--divider-color);background:color-mix(in srgb,var(--primary-text-color) 8%,var(--card-background-color));color:var(--primary-text-color);padding:0;flex:none}
+    .gom ha-icon{--mdc-icon-size:21px}.gom.on{background:var(--primary-text-color);color:var(--card-background-color);box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color)}
     .stopb{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:700}.tip{font-size:11.5px;opacity:.6}
     .pal2{display:flex;flex-wrap:wrap;gap:5px;padding:4px 4px 2px}
     .sol{border:0;border-radius:13px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
