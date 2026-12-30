@@ -148,7 +148,7 @@ class RotationPanel extends HTMLElement {
     const cals = [["", "Calendrier de saisie par défaut"], ...Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.")).sort().map((e) => [e, this._calName(e)])];
     const sw = (id, l, v, k) => `<div class="sw">${l}<input type="checkbox" id="${id}" ${v ? "checked" : ""}></div>${hint(k)}`;
     return `<div class="dim" data-close></div><div class="sheet"><h3>${isNew ? "Nouvelle règle" : esc(code)}</h3>
-      ${isNew ? '<label>Code (tel qu\'écrit dans le calendrier)</label><input id="f-code" placeholder="ex. NUIT 20h">' : ""}
+      <label>Code (tel qu'écrit dans le calendrier)</label><input id="f-code" placeholder="ex. NUIT 20h" value="${esc(isNew ? "" : code)}">${isNew ? "" : '<div class="sub">Modifier ce code renomme la règle : les événements déjà écrits dans le calendrier gardent leur ancien titre.</div>'}
       <div class="row"><div><label>Comportement</label>${sel("f-mode", MODES, r.mode)}${hint("mode")}</div><div><label>Heures (forfait)</label><input id="f-heures" type="number" step="0.25" value="${esc(r.heures)}">${hint("heures")}</div></div>
       <div class="row"><div><label>Famille</label>${sel("f-famille", FAMILLES, r.famille)}${hint("famille")}</div><div><label>Rôle particulier</label>${sel("f-role", ROLES, r.role || "")}${hint("role")}</div></div>
       <div class="row"><div><label>Groupe</label><input id="f-groupe" value="${esc(r.groupe)}">${hint("groupe")}</div><div><label>Nom affiché</label><input id="f-libelle" value="${esc(r.libelle)}">${hint("libelle")}</div></div>
@@ -177,14 +177,19 @@ class RotationPanel extends HTMLElement {
 
   _okRule() {
     const g = (id) => this.shadowRoot.getElementById(id);
-    const code = this._edit.isNew ? g("f-code").value.trim() : this._edit.code;
+    const code = g("f-code").value.trim(), ancien = this._edit.isNew ? "" : this._edit.code;
     if (!code) { this._msg = "Le code est obligatoire."; this._render(); return; }
     const rule = { mode: g("f-mode").value, heures: Number(g("f-heures").value || 0), prime: g("f-prime").checked, famille: g("f-famille").value,
       couleur: g("f-couleur").value === "#9e9e9e" && !this._edit.rule.couleur ? "" : g("f-couleur").value, role: g("f-role").value, groupe: g("f-groupe").value.trim(),
       libelle: g("f-libelle").value.trim(), prenom: g("f-prenom").checked, cumulable: g("f-cumulable").checked, calendrier: g("f-cal").value,
       journee: g("f-journee").checked, debut: g("f-debut").value, fin: g("f-fin").value };
+    const regles = { ...this._cfg.regles };
+    if (ancien && ancien !== code) {
+      if (Object.keys(regles).some((k) => k !== ancien && k.toUpperCase() === code.toUpperCase())) { this._msg = "Une règle porte déjà ce code."; this._render(); return; }
+      delete regles[ancien];
+    }
     this._edit = null;
-    this._save({ regles: { ...this._cfg.regles, [code]: rule } }, "Règle enregistrée.");
+    this._save({ regles: { ...regles, [code]: rule } }, ancien && ancien !== code ? "Règle renommée." : "Règle enregistrée.");
   }
 }
 customElements.define("rotation-panel", RotationPanel);
