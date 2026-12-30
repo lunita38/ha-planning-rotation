@@ -22,6 +22,9 @@ const HINT = {
   cal: "Où cette règle écrit quand tu la saisis. Vide = le calendrier de gardes par défaut.",
   prime: "Les heures de nuit et de week-end de ce code comptent pour les primes.",
   prenom: "À la saisie, un repère orange « ? » rappelle que le prénom de la collègue manque.",
+  debut: "Heure de début proposée à la saisie. Vide : déduite de ce qui existe déjà dans ton calendrier.",
+  fin: "Heure de fin (si elle est avant le début, c'est le lendemain : ex. 20:00 → 08:00).",
+  journee: "L'événement est écrit sur toute la journée, sans heures. Début et fin sont alors ignorés.",
   cumulable: "Peut s'ajouter à un autre code le même jour (ex. FORFAIT, REUNION). Sinon, un seul code par jour.",
 };
 const hint = (k) => `<div class="hint">${HINT[k]}</div>`;
@@ -37,7 +40,7 @@ class RotationPanel extends HTMLElement {
     this._msg = "";
   }
   set hass(h) { const first = !this._hass; this._hass = h; if (first) this._load(); }
-  set narrow(n) { this._narrow = n; }
+  set narrow(n) { const ch = this._narrow !== n; this._narrow = n; if (ch && this._cfg) this._render(); }
   set panel(p) { this._panel = p; }
 
   async _load() {
@@ -67,7 +70,7 @@ class RotationPanel extends HTMLElement {
     const tabs = [["regles", "Règles"], ["calendriers", "Calendriers"], ["seuils", "Seuils"], ["prenoms", "Prénoms"]];
     let body = "";
     if (!c) body = `<p class="sub">${esc(this._msg || "Chargement…")}</p>`;
-    else if (this._tab === "regles") body = this._rules();
+    else if (this._tab === "regles") body = this._rules() + `<div class="btn2" data-backup>💾 Sauvegarder les règles</div><div class="btn2" data-restore>📥 Restaurer une sauvegarde</div>`;
     else if (this._tab === "calendriers") body = this._cals();
     else if (this._tab === "seuils") body = this._seuils();
     else body = this._prenoms();
@@ -75,7 +78,7 @@ class RotationPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>
       :host{display:block;background:var(--primary-background-color);color:var(--primary-text-color);min-height:100vh;font-family:var(--paper-font-body1_-_font-family,Roboto,sans-serif)}
       .wrap{max-width:720px;margin:0 auto;padding:10px 10px 90px}
-      .ban{border-radius:14px;background:linear-gradient(135deg,#546e7a,#6d8791);color:#fff;padding:12px 16px;font-weight:600;font-size:18px;position:relative;overflow:hidden}
+      .menu{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:50%;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}.ban{display:flex;align-items:center;gap:12px}.bt{min-width:0}.ban{border-radius:14px;background:linear-gradient(135deg,#546e7a,#6d8791);color:#fff;padding:12px 16px;font-weight:600;font-size:18px;position:relative;overflow:hidden}
       .ban small{display:block;font-weight:400;font-size:12px;opacity:.85}
       .ban:after{content:"⚙️";position:absolute;right:12px;top:2px;font-size:40px;opacity:.25}
       .tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
@@ -100,14 +103,14 @@ class RotationPanel extends HTMLElement {
       .sw input{width:auto}
       .btn{margin-top:12px;border-radius:12px;background:var(--primary-color);color:#fff;text-align:center;padding:12px;font-weight:600;cursor:pointer}
       .btn2{margin-top:8px;border-radius:12px;border:1px solid var(--divider-color);text-align:center;padding:10px;font-size:14px;cursor:pointer}
-      .btn2.red{color:var(--error-color,#c0392b)}
-      .cc{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;vertical-align:middle;margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border:1px solid var(--divider-color);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--card-background-color)}
+      .btn2.red{color:var(--error-color,#c0392b)}.btn.red{background:var(--error-color,#c0392b)}
+      .warnbox{background:color-mix(in srgb,#e53935 14%,transparent);border:1px solid #e53935;border-radius:10px;padding:8px 10px;margin:10px 0 6px;font-size:13px}.cc{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;vertical-align:middle;margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border:1px solid var(--divider-color);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--card-background-color)}
       .help{background:color-mix(in srgb,var(--primary-color) 10%,transparent);border-radius:12px;padding:9px 12px;font-size:13px;margin:0 0 8px}.hint{font-size:11px;color:var(--secondary-text-color);margin:3px 2px 0}.msg{margin:8px 2px;font-size:13px;color:var(--primary-color)}
     </style>
-    <div class="wrap"><div class="ban">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div>
+    <div class="wrap"><div class="ban">${this._narrow ? '<button class="menu" data-menu aria-label="Menu de Home Assistant"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2z"/></svg></button>' : ""}<div class="bt">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div></div>
     <div class="tabs">${tabs.map(([k, l]) => `<span class="tab ${this._tab === k ? "on" : ""}" data-tab="${k}">${l}</span>`).join("")}</div>
     <div class="help">${AIDE[this._tab]}</div>${this._msg ? `<div class="msg">${esc(this._msg)}</div>` : ""}${body}</div>
-    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}`;
+    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._backup ? this._backupSheet() : ""}${this._restore ? this._restoreSheet() : ""}`;
     this._bind();
   }
 
@@ -117,7 +120,7 @@ class RotationPanel extends HTMLElement {
     return Object.keys(groups).sort().map((g) => `<div class="grp">${esc(g)}</div>` + groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([code, r]) => `
       <div class="r" data-code="${esc(code)}"><i class="dot" style="${r.couleur ? "background:" + esc(r.couleur) : ""}"></i>
       <b>${esc(r.libelle || code)}<small>${esc((MODES.find((m) => m[0] === r.mode) || [])[1] || r.mode)}${r.mode === "forfait" ? " · " + r.heures + " h" : ""}${r.role ? " · " + esc((ROLES.find((x) => x[0] === r.role) || [])[1]) : ""}${r.calendrier ? " · écrit dans " + esc(this._calName(r.calendrier)) : ""}</small></b>
-      ${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}</div>`).join("")).join("") || '<p class="sub">Aucune règle.</p>';
+      ${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}${r.journee ? '<span class="pill">journée</span>' : r.debut && r.fin ? `<span class="pill">${esc(r.debut)}–${esc(r.fin)}</span>` : ""}</div>`).join("")).join("") || '<p class="sub">Aucune règle.</p>';
   }
 
   _cals() {
@@ -145,23 +148,79 @@ class RotationPanel extends HTMLElement {
     const cals = [["", "Calendrier de saisie par défaut"], ...Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.")).sort().map((e) => [e, this._calName(e)])];
     const sw = (id, l, v, k) => `<div class="sw">${l}<input type="checkbox" id="${id}" ${v ? "checked" : ""}></div>${hint(k)}`;
     return `<div class="dim" data-close></div><div class="sheet"><h3>${isNew ? "Nouvelle règle" : esc(code)}</h3>
-      ${isNew ? '<label>Code (tel qu\'écrit dans le calendrier)</label><input id="f-code" placeholder="ex. NUIT 20h">' : ""}
+      <label>Code (tel qu'écrit dans le calendrier)</label><input id="f-code" placeholder="ex. NUIT 20h" value="${esc(isNew ? "" : code)}">${isNew ? "" : '<div class="sub">Modifier ce code renomme la règle : les événements déjà écrits dans le calendrier gardent leur ancien titre.</div>'}
       <div class="row"><div><label>Comportement</label>${sel("f-mode", MODES, r.mode)}${hint("mode")}</div><div><label>Heures (forfait)</label><input id="f-heures" type="number" step="0.25" value="${esc(r.heures)}">${hint("heures")}</div></div>
       <div class="row"><div><label>Famille</label>${sel("f-famille", FAMILLES, r.famille)}${hint("famille")}</div><div><label>Rôle particulier</label>${sel("f-role", ROLES, r.role || "")}${hint("role")}</div></div>
       <div class="row"><div><label>Groupe</label><input id="f-groupe" value="${esc(r.groupe)}">${hint("groupe")}</div><div><label>Nom affiché</label><input id="f-libelle" value="${esc(r.libelle)}">${hint("libelle")}</div></div>
       <div class="row"><div><label>Couleur</label><input id="f-couleur" type="color" value="${/^#[0-9a-f]{6}$/i.test(r.couleur || "") ? r.couleur : "#9e9e9e"}">${hint("couleur")}</div><div><label>Calendrier d'écriture</label>${sel("f-cal", cals, r.calendrier || "")}${hint("cal")}</div></div>
+      <div class="row"><div><label>Début</label><input id="f-debut" type="time" value="${esc(r.debut || "")}"${r.journee ? " disabled" : ""}>${hint("debut")}</div><div><label>Fin</label><input id="f-fin" type="time" value="${esc(r.fin || "")}"${r.journee ? " disabled" : ""}>${hint("fin")}</div></div>
+      ${sw("f-journee", "Toute la journée (sans heures)", r.journee, "journee")}
       ${sw("f-prime", "Compte pour les primes", r.prime, "prime")}${sw("f-prenom", "Prénom de la collègue obligatoire", r.prenom, "prenom")}${sw("f-cumulable", "Cumulable avec un autre code le même jour", r.cumulable, "cumulable")}
-      <div class="btn" data-ok>Enregistrer</div>${isNew ? "" : '<div class="btn2 red" data-del>Supprimer cette règle</div>'}<div class="btn2" data-close>Annuler</div></div>`;
+      <div class="btn" data-ok>Enregistrer</div>${isNew ? "" : this._confirmDel ? `<div class="warnbox">Supprimer définitivement la règle « ${esc(code)} » ? Les événements déjà écrits dans ton agenda ne sont pas touchés, mais ils ne seront plus comptés.</div><div class="btn red" data-del-ok>Oui, supprimer la règle</div>` : '<div class="btn2 red" data-del>Supprimer cette règle</div>'}<div class="btn2" data-close>Annuler</div></div>`;
+  }
+
+  _backupJson() {
+    const c = this._cfg;
+    return JSON.stringify({ sauvegarde_rotation: new Date().toISOString().slice(0, 10), regles: c.regles, reglages: c.reglages, calendriers: c.calendriers, prenoms: c.prenoms, couleurs_cal: c.couleurs_cal }, null, 2);
+  }
+
+  _backupSheet() {
+    return `<div class="dim" data-close-backup></div><div class="sheet"><h3>Sauvegarde des règles</h3>
+      <div class="sub">Copie ce texte dans une note, ou télécharge-le : il contient toutes tes règles, seuils, calendriers et prénoms.</div>
+      <textarea id="bk" readonly style="width:100%;height:180px;margin:8px 0;box-sizing:border-box;font:11px monospace;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:10px;padding:8px">${esc(this._backupJson())}</textarea>
+      <div class="btn" data-copy>Copier</div><div class="btn2" data-dl>Télécharger le fichier</div><div class="btn2" data-close-backup>Fermer</div></div>`;
+  }
+
+  _restoreSheet() {
+    const r = this._restore, p = r.parsed;
+    return `<div class="dim" data-close-restore></div><div class="sheet"><h3>Restaurer une sauvegarde</h3>
+      ${p ? `<div class="warnbox">Cette sauvegarde contient <b>${Object.keys(p.regles || {}).length} règles</b>${p.prenoms ? `, ${p.prenoms.length} prénoms` : ""}${p.calendriers ? ", les calendriers" : ""}${p.reglages ? " et les seuils" : ""}. Elle <b>remplace</b> tes réglages actuels.</div>
+        <div class="btn red" data-restore-ok>Oui, tout remplacer</div>`
+      : `<div class="sub">Colle ici le texte copié avec « Sauvegarder les règles ».</div>
+        <textarea id="rs" style="width:100%;height:160px;margin:8px 0;box-sizing:border-box;font:11px monospace;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:10px;padding:8px"></textarea>
+        ${r.err ? `<div class="warnbox">${esc(r.err)}</div>` : ""}<div class="btn" data-restore-check>Vérifier</div>`}
+      <div class="btn2" data-close-restore>Annuler</div></div>`;
   }
 
   _bind() {
     const $ = (s) => this.shadowRoot.querySelectorAll(s), on = (s, f) => $(s).forEach((e) => e.addEventListener("click", () => f(e)));
+    on("[data-backup]", () => { this._backup = true; this._render(); });
+    on("[data-close-backup]", () => { this._backup = false; this._render(); });
+    on("[data-restore]", () => { this._restore = {}; this._render(); });
+    on("[data-close-restore]", () => { this._restore = null; this._render(); });
+    on("[data-restore-check]", () => {
+      try {
+        const p = JSON.parse(this.shadowRoot.getElementById("rs").value);
+        if (!p || typeof p.regles !== "object" || Array.isArray(p.regles) || !Object.keys(p.regles).length) throw new Error("Aucune règle trouvée dans ce texte.");
+        const bad = Object.entries(p.regles).find(([k, v]) => !v || typeof v !== "object" || !v.mode);
+        if (bad) throw new Error("La règle « " + bad[0] + " » est incomplète.");
+        this._restore = { parsed: p };
+      } catch (e) { this._restore = { err: "Texte illisible : " + (e.message || e) }; }
+      this._render();
+    });
+    on("[data-restore-ok]", () => {
+      const p = this._restore.parsed, d = { regles: p.regles };
+      ["reglages", "calendriers", "prenoms", "couleurs_cal"].forEach((k) => { if (p[k]) d[k] = p[k]; });
+      this._restore = null; this._save(d, "Sauvegarde restaurée.");
+    });
+    on("[data-copy]", async () => {
+      const t = this.shadowRoot.getElementById("bk");
+      try { await navigator.clipboard.writeText(t.value); this._msg = "Copié."; }
+      catch (e) { t.removeAttribute("readonly"); t.select(); document.execCommand && document.execCommand("copy"); this._msg = "Copié (ou sélectionné : copie-le à la main)."; }
+      this._backup = false; this._render();
+    });
+    on("[data-dl]", () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([this._backupJson()], { type: "application/json" }));
+      a.download = "rotation-sauvegarde.json"; document.body.appendChild(a); a.click(); a.remove();
+    });
+    on("[data-menu]", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
     on("[data-tab]", (e) => { this._tab = e.dataset.tab; this._msg = ""; this._render(); });
-    on("[data-code]", (e) => { this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
-    on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "" }, isNew: true }; this._render(); });
-    on("[data-close]", () => { this._edit = null; this._render(); });
+    on("[data-code]", (e) => { this._confirmDel = false; this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
+    on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "", journee: false, debut: "", fin: "" }, isNew: true }; this._render(); });
+    on("[data-close]", () => { this._edit = null; this._confirmDel = false; this._render(); });
     on("[data-ok]", () => this._okRule());
-    on("[data-del]", () => { const regles = { ...this._cfg.regles }; delete regles[this._edit.code]; this._edit = null; this._save({ regles }, "Règle supprimée."); });
+    on("[data-del]", () => { this._confirmDel = true; this._render(); });
+    on("[data-del-ok]", () => { const regles = { ...this._cfg.regles }; delete regles[this._edit.code]; this._edit = null; this._confirmDel = false; this._save({ regles }, "Règle supprimée."); });
     $("[data-calcol]").forEach((i) => i.addEventListener("change", () => this._save({ couleurs_cal: { ...(this._cfg.couleurs_cal || {}), [i.dataset.calcol]: i.value } }, "Couleur enregistrée.")));
     on("[data-rm]", (e) => { const [k, id] = e.dataset.rm.split("|"); const cal = { ...this._cfg.calendriers, [k]: this._cfg.calendriers[k].filter((x) => x !== id) }; this._save({ calendriers: cal }); });
     $("[data-addcal]").forEach((s) => s.addEventListener("change", () => { if (!s.value) return; const k = s.dataset.addcal; this._save({ calendriers: { ...this._cfg.calendriers, [k]: [...(this._cfg.calendriers[k] || []), s.value] } }); }));
@@ -172,13 +231,19 @@ class RotationPanel extends HTMLElement {
 
   _okRule() {
     const g = (id) => this.shadowRoot.getElementById(id);
-    const code = this._edit.isNew ? g("f-code").value.trim() : this._edit.code;
+    const code = g("f-code").value.trim(), ancien = this._edit.isNew ? "" : this._edit.code;
     if (!code) { this._msg = "Le code est obligatoire."; this._render(); return; }
     const rule = { mode: g("f-mode").value, heures: Number(g("f-heures").value || 0), prime: g("f-prime").checked, famille: g("f-famille").value,
       couleur: g("f-couleur").value === "#9e9e9e" && !this._edit.rule.couleur ? "" : g("f-couleur").value, role: g("f-role").value, groupe: g("f-groupe").value.trim(),
-      libelle: g("f-libelle").value.trim(), prenom: g("f-prenom").checked, cumulable: g("f-cumulable").checked, calendrier: g("f-cal").value };
+      libelle: g("f-libelle").value.trim(), prenom: g("f-prenom").checked, cumulable: g("f-cumulable").checked, calendrier: g("f-cal").value,
+      journee: g("f-journee").checked, debut: g("f-debut").value, fin: g("f-fin").value };
+    const regles = { ...this._cfg.regles };
+    if (ancien && ancien !== code) {
+      if (Object.keys(regles).some((k) => k !== ancien && k.toUpperCase() === code.toUpperCase())) { this._msg = "Une règle porte déjà ce code."; this._render(); return; }
+      delete regles[ancien];
+    }
     this._edit = null;
-    this._save({ regles: { ...this._cfg.regles, [code]: rule } }, "Règle enregistrée.");
+    this._save({ regles: { ...regles, [code]: rule } }, ancien && ancien !== code ? "Règle renommée." : "Règle enregistrée.");
   }
 }
 customElements.define("rotation-panel", RotationPanel);

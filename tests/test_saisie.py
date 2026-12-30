@@ -41,3 +41,12 @@ def test_jours_prenom_manquant():
            {"summary": "Prénom", "start": "2026-01-05", "end": "2026-01-06"},
            {"summary": "CS", "start": "2026-01-07", "end": "2026-01-08"}]
     assert sa.jours_prenom_manquant(evs, pour, canon) == ["2026-01-03"]
+
+
+def test_horaires_regle():
+    f = sa.horaires_regle
+    assert f(None)[0] == "deduit"
+    assert f(R(journee=False, debut="", fin=""))[0] == "deduit"
+    assert f(R(journee=True, debut="20:00", fin="08:00"))[0] == "journee"
+    assert f(R(journee=False, debut="20:00", fin="08:00")) == ("fixe", time(20, 0), time(8, 0))
+    assert f(R(journee=False, debut="20:00", fin=""))[0] == "deduit"  # début seul : on déduit

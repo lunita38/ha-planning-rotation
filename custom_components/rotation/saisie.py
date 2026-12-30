@@ -27,6 +27,22 @@ def deduire_horaires(evenements: list[dict], code_canon: str, canon) -> tuple[ti
     return c.most_common(1)[0][0]
 
 
+def horaires_regle(regle) -> tuple[str, time | None, time | None]:
+    """Horaires réglés sur le code : (« journee », None, None), (« fixe », début, fin) ou (« deduit », None, None)."""
+    if regle is None:
+        return "deduit", None, None
+    if getattr(regle, "journee", False):
+        return "journee", None, None
+    try:
+        deb = time.fromisoformat(regle.debut) if getattr(regle, "debut", "") else None
+        fin = time.fromisoformat(regle.fin) if getattr(regle, "fin", "") else None
+    except ValueError:
+        return "deduit", None, None
+    if deb and fin:
+        return "fixe", deb, fin
+    return "deduit", None, None
+
+
 def evenement(jour: date, debut: time, duree: timedelta) -> tuple[datetime, datetime]:
     d = datetime.combine(jour, debut)
     return d, d + duree

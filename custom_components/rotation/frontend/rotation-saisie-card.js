@@ -75,12 +75,111 @@ class RotationSaisieCard extends HTMLElement {
       .sort((a, b) => ((r[a].groupe || "~") + a).localeCompare((r[b].groupe || "~") + b, "fr"));
   }
 
+  _ek(e) { return [e.cal, e.summary, e.start, e.end, e.all_day].join("|"); }
+
+  // « Annuler » : on compare les événements avant et après l'action et on fait l'inverse
+  _prepareUndo(avant) {
+    if (!avant || !this._data) return;
+    const k0 = new Set(avant.map((e) => this._ek(e))), k1 = new Set(this._data.events.map((e) => this._ek(e)));
+    const del = this._data.events.filter((e) => !k0.has(this._ek(e)) && e.editable);
+    const add = avant.filter((e) => !k1.has(this._ek(e)) && e.editable);
+    clearTimeout(this._undoT);
+    this._undo = del.length || add.length ? { del, add } : null;
+    if (this._undo) this._undoT = setTimeout(() => { this._undo = null; this._render(); }, 12000);
+  }
+
+  async _undoRun() {
+    const u = this._undo; if (!u) return;
+    this._undo = null; clearTimeout(this._undoT); this._busy = true; this._render();
+    try {
+      for (const e of u.del) await this._hass.callWS({ type: "rotation/saisie_action", action: "supprimer", calendrier: e.cal, uid: e.uid, recurrence_id: e.rid, copies: e.copies });
+      for (const e of u.add) {
+        const m = { type: "rotation/saisie_action", action: "ajouter", calendrier: e.cal, summary: e.summary, jour: e.jour, journee_entiere: !!e.all_day, lieu: e.location || "" };
+        if (e.all_day) { const f = iso(addDays(parse(String(e.end).slice(0, 10)), -1)); if (f > e.jour) m.jour_fin = f; }
+        else { m.debut = hm(e.start); m.fin = hm(e.end); }
+        if (this._isPrenom(e)) m.description = e.summary;
+        await this._hass.callWS(m);
+      }
+      this._toast = "Action annulée";
+    } catch (err) { this._toast = "⚠ Annulation impossible : " + (err.message || JSON.stringify(err)); }
+    this._busy = false;
+    await this._load();
+  }
+
   async _act(msg, okMsg) {
     this._busy = true; this._render();
-    try { await this._hass.callWS({ type: "rotation/saisie_action", ...msg }); this._toast = okMsg || ""; }
+    const avant = this._data ? this._data.events.map((e) => ({ ...e })) : null;
+    let reussi = false;
+    const liste = Array.isArray(msg) ? msg : [msg];
+    msg = liste[0];
+    try { for (const m of liste) await this._hass.callWS({ type: "rotation/saisie_action", ...m }); this._toast = okMsg || ""; reussi = true; }
+    catch (e) {
+      const m = e.message || JSON.stringify(e);
+      // jour déjà occupé : proposer le remplacement plutôt que de laisser croire à un refus
+      this._toast = msg.action === "saisir" && !msg.remplacer && /un seul code par jour/.test(m)
+        ? m.replace(/ : un seul code par jour\.?$/, "") + " — touche à nouveau ce jour pour le remplacer par " + msg.code
+        : "⚠ " + m;
+    }
+    this._busy = false;
+    await this._load();
+    if (reussi) { this._prepareUndo(avant); this._render(); }
+  }
+
+  // codes et prénom d'un jour, prêts à être réécrits ailleurs
+  _movable(jour) { return (this._byDay[jour] || []).filter((e) => e.editable && e.kind !== "ferie" && (this._isCode(e) || (this._isPrenom(e) && this._nomCourt(e)))); }
+  _nomCourt(e) { const t = e.summary || ""; return t.length <= 18 && t.split(/[\s\/]+/).filter(Boolean).length <= 2 && !/\d/.test(t); }
+
+  _moveMsgs(evs, cible) {
+    return evs.map((e) => {
+      const m = { action: "modifier", calendrier: e.cal, uid: e.uid, recurrence_id: e.rid, copies: e.copies, summary: e.summary, jour: cible, journee_entiere: !!e.all_day, lieu: e.location || "" };
+      if (e.all_day) { const n = Math.round((parse(String(e.end).slice(0, 10)) - parse(String(e.start).slice(0, 10))) / 864e5) - 1; if (n > 0) m.jour_fin = iso(addDays(parse(cible), n)); }
+      else { m.debut = hm(e.start); m.fin = hm(e.end); }
+      if (this._isPrenom(e)) m.description = e.summary;
+      return m;
+    });
+  }
+
+  _moveDays(a, b) {
+    const ea = this._movable(a), eb = this._movable(b);
+    if (!ea.length) { this._toast = "Rien à déplacer ce jour-là."; return this._render(); }
+    const f = (j) => `${j.slice(8)}/${j.slice(5, 7)}`;
+    return this._act([...this._moveMsgs(ea, b), ...this._moveMsgs(eb, a)], eb.length ? `${f(a)} et ${f(b)} échangés` : `${f(a)} déplacé vers ${f(b)}`);
+  }
+
+  async _saveModeles(modeles, okMsg) {
+    this._busy = true; this._render();
+    try { await this._hass.callWS({ type: "rotation/config_set", modeles }); this._toast = okMsg; }
     catch (e) { this._toast = "⚠ " + (e.message || JSON.stringify(e)); }
     this._busy = false;
     await this._load();
+  }
+
+  _weekDays(jour) { const l = monday(parse(jour)); return [0, 1, 2, 3, 4, 5, 6].map((i) => iso(addDays(l, i))); }
+
+  _saveWeek(jour, nom) {
+    const items = [];
+    this._weekDays(jour).forEach((j, i) => this._movable(j).forEach((e) => {
+      const it = { d: i, summary: e.summary, cal: e.cal, all_day: !!e.all_day, prenom: this._isPrenom(e) };
+      if (e.all_day) it.span = Math.max(1, Math.round((parse(String(e.end).slice(0, 10)) - parse(String(e.start).slice(0, 10))) / 864e5));
+      else { it.debut = hm(e.start); it.fin = hm(e.end); }
+      items.push(it);
+    }));
+    if (!items.length) { this._toast = "Cette semaine n'a ni code ni prénom à enregistrer."; return this._render(); }
+    return this._saveModeles({ ...(this._data.modeles || {}), [nom]: items }, `Semaine type « ${nom} » enregistrée (${items.length} éléments).`);
+  }
+
+  _applyWeek(jour, nom) {
+    const items = (this._data.modeles || {})[nom] || [], jours = this._weekDays(jour);
+    const msgs = jours.map((j) => ({ action: "vider", jour: j }));
+    items.forEach((it) => {
+      const j = jours[it.d];
+      const m = { action: "ajouter", calendrier: it.cal, summary: it.summary, jour: j, journee_entiere: !!it.all_day, lieu: "" };
+      if (it.all_day) { if ((it.span || 1) > 1) m.jour_fin = iso(addDays(parse(j), it.span - 1)); }
+      else { m.debut = it.debut; m.fin = it.fin; }
+      if (it.prenom) m.description = it.summary;
+      msgs.push(m);
+    });
+    return this._act(msgs, `« ${nom} » appliquée à la semaine du ${jours[0].slice(8)}/${jours[0].slice(5, 7)}`);
   }
 
   _tapDay(jour) {
@@ -93,6 +192,14 @@ class RotationSaisieCard extends HTMLElement {
         `${a.code} ${rec ? "remplace" : "ajouté"} le ${jour.slice(8)}/${jour.slice(5, 7)}`).then(() => { if (this._last) this._last.t = Date.now(); });
     }
     if (a && a.type === "gomme") return this._act({ action: "vider", jour }, "Jour vidé");
+    if (a && a.type === "savewk") { this._active = null; return this._saveWeek(jour, a.name); }
+    if (a && a.type === "applywk") return this._applyWeek(jour, a.model);
+    if (a && a.type === "move") {
+      if (!a.src) { a.src = jour; this._toast = `Jour de départ : ${jour.slice(8)}/${jour.slice(5, 7)}. Touche la destination.`; return this._render(); }
+      if (a.src === jour) { a.src = null; this._toast = "Déplacement annulé."; return this._render(); }
+      const src = a.src; a.src = null;
+      return this._moveDays(src, jour);
+    }
     this._sheet = { type: "day", jour }; this._toast = ""; this._render();
   }
 
@@ -117,8 +224,10 @@ class RotationSaisieCard extends HTMLElement {
     }
     h += `</div><div class="tools">
       <button class="gom ${act && act.type === "gomme" ? "on" : ""}" data-a="gomme" title="Vider un jour"><ha-icon icon="mdi:eraser"></ha-icon></button>
-      ${act ? `<button class="stopb" data-a="stop">✕ Terminer</button>` : '<span class="tip">Gomme ou code, puis touche les jours</span>'}
-    </div><div class="pal2">${pal.map(chipHtml).join("")}</div>${this._toast ? `<div class="toast">${esc(this._toast)}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
+      <button class="gom ${act && act.type === "move" ? "on" : ""}" data-a="move" title="Déplacer ou échanger un jour"><ha-icon icon="mdi:swap-horizontal"></ha-icon></button>
+      <button class="gom ${act && (act.type === "savewk" || act.type === "applywk") ? "on" : ""}" data-a="modeles" title="Semaines types"><ha-icon icon="mdi:calendar-week"></ha-icon></button>
+      ${act ? `<button class="stopb" data-a="stop">✕ Terminer</button>` : '<span class="tip">Gomme, déplacement ou code, puis touche les jours</span>'}
+    </div><div class="pal2">${pal.map(chipHtml).join("")}</div>${this._toast ? `<div class="toast">${esc(this._toast)}${this._undo ? ' <button class="chip sm" data-a="undo">↶ Annuler</button>' : ""}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
     h += this._sheetHtml() + `</ha-card>`;
     root.innerHTML = h;
     this._bind();
@@ -222,6 +331,7 @@ class RotationSaisieCard extends HTMLElement {
     const sh = [];
     if (d.today) { sh.push("inset 0 0 0 3px var(--primary-color)"); sh.push("inset 0 0 0 5px var(--card-background-color)"); }
     if (d.ferie) sh.push(`inset 0 0 0 ${d.today ? 7 : 2}px ${GOLD}`);
+    if (this._active && this._active.type === "move" && this._active.src === d.key) sh.push("inset 0 0 0 4px #e65100");
     const base = `box-shadow:${sh.join(",") || "none"};`;
     const num = (mode) => d.ferie ? `<span class="np" style="background:${GOLD};color:#14171c">★ ${d.num}</span>`
       : d.today ? `<span class="np" style="background:var(--primary-color);color:#fff">${d.num}</span>`
@@ -326,6 +436,13 @@ class RotationSaisieCard extends HTMLElement {
         <input id="pn" placeholder="Autre prénom" /><button class="chip" data-pren-ok="1">OK</button>${pren ? '<button class="chip" data-pren="">Retirer</button>' : ""}</div>`;
       body += `<div class="lab">Ajouter un code</div><div class="pal wrap">${this._palette().map((k) => `<button class="sol" data-addcode="${esc(k)}" style="${esc(this._pill(k))}">${esc(d.regles[k].libelle || k)}</button>`).join("")}</div>
         <div class="btns"><button class="chip" data-a="addday">＋ Autre événement ce jour</button><button class="chip" data-a="close">Fermer</button></div>`;
+    } else if (s.type === "modeles") {
+      const mod = d.modeles || {}, noms = Object.keys(mod);
+      body = `<h3>Semaines types</h3><div class="sub">Une semaine type garde les codes et prénoms de chaque jour. Appliquée à une semaine, elle remplace ses codes et prénoms.</div>
+        <div class="lst">${noms.length ? noms.map((n) => `<div class="item"><b>${esc(n)}</b><span class="sub">${mod[n].length} éléments</span>
+          ${s.confirm === n ? `<button class="chip on" data-mod-del-ok="${esc(n)}">Oui, supprimer</button>` : `<button class="chip on" data-mod-apply="${esc(n)}">Appliquer</button><button class="ic" data-mod-del="${esc(n)}">🗑</button>`}</div>`).join("") : '<div class="sub">Aucune semaine type enregistrée.</div>'}</div>
+        <div class="lab">Enregistrer une semaine</div><div class="pal wrap"><input id="mn" placeholder="Nom (ex. Semaine A)" /><button class="chip on" data-mod-save="1">Choisir la semaine</button></div>
+        <div class="btns"><button class="chip" data-a="close">Fermer</button></div>`;
     } else {
       const e = s.ev ? s.ev : { ...(s.draft || {}), all_day: s.draft ? s.draft.all : undefined, start: s.draft && s.draft.deb, end: s.draft && s.draft.fin, location: s.draft && s.draft.lieu };
       const CATS = [["gardes", "Gardes"], ["reunions", "Réunions"], ["annexe", "Annexe"]];
@@ -354,6 +471,13 @@ class RotationSaisieCard extends HTMLElement {
     const nav = (n) => { this._start = addDays(this._start, n * 7); this._data = null; this._render(); this._load(); };
     on("[data-day]", (el) => this._tapDay(el.dataset.day));
     on("[data-code]", (el) => { const c = el.dataset.code; this._active = this._active && this._active.code === c ? null : { type: "code", code: c }; this._render(); });
+    on('[data-a="undo"]', () => this._undoRun());
+    on('[data-a="modeles"]', () => { this._sheet = { type: "modeles" }; this._render(); });
+    on("[data-mod-apply]", (el) => { this._active = { type: "applywk", model: el.dataset.modApply }; this._sheet = null; this._toast = `Touche un jour de la semaine où appliquer « ${el.dataset.modApply} ».`; this._render(); });
+    on("[data-mod-save]", () => { const n = (this.shadowRoot.getElementById("mn").value || "").trim(); if (!n) { this._toast = "Donne d'abord un nom."; return this._render(); } this._active = { type: "savewk", name: n }; this._sheet = null; this._toast = `Touche un jour de la semaine à enregistrer sous « ${n} ».`; this._render(); });
+    on("[data-mod-del]", (el) => { this._sheet = { type: "modeles", confirm: el.dataset.modDel }; this._render(); });
+    on("[data-mod-del-ok]", (el) => { const m = { ...(this._data.modeles || {}) }; delete m[el.dataset.modDelOk]; this._sheet = null; this._saveModeles(m, "Semaine type supprimée."); });
+    on('[data-a="move"]', () => { this._active = this._active && this._active.type === "move" ? null : { type: "move", src: null }; this._toast = this._active ? "Touche le jour à déplacer, puis le jour de destination (s'il est occupé, les deux sont échangés)." : ""; this._render(); });
     on('[data-a="gomme"]', () => { this._active = this._active && this._active.type === "gomme" ? null : { type: "gomme" }; this._render(); });
     on('[data-a="stop"]', () => { this._active = null; this._render(); });
     on('[data-a="prev"]', () => nav(-(this._weeks - 1)));

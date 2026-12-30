@@ -83,7 +83,10 @@
           "libelle": "Nom affiché (facultatif)",
           "prenom": "Prénom de la collègue obligatoire",
           "cumulable": "Cumulable avec un autre code le même jour",
-          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
+          "journee": "Toute la journée (événement sans heures)",
+          "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
+          "fin": "Heure de fin HH:MM (facultatif)"
         },
         "data_description": {
           "code": "Titre exact de l'événement dans le calendrier, sans tenir compte des majuscules. Un code qui finit par * vaut pour tous ceux qui commencent ainsi.",
@@ -97,7 +100,10 @@
           "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même.",
           "prenom": "Prénom de la collègue obligatoire",
           "cumulable": "Cumulable avec un autre code le même jour",
-          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
+          "journee": "Toute la journée (événement sans heures)",
+          "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
+          "fin": "Heure de fin HH:MM (facultatif)"
         }
       },
       "regle_modifier": {
@@ -119,7 +125,10 @@
           "libelle": "Nom affiché (facultatif)",
           "prenom": "Prénom de la collègue obligatoire",
           "cumulable": "Cumulable avec un autre code le même jour",
-          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
+          "journee": "Toute la journée (événement sans heures)",
+          "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
+          "fin": "Heure de fin HH:MM (facultatif)"
         },
         "data_description": {
           "mode": "Durée : les heures sont celles de l'événement. Forfait : un nombre d'heures fixe par jour. Aucune heure : l'événement est affiché mais ne compte pas. Ignoré : comme s'il n'existait pas.",
@@ -132,7 +141,10 @@
           "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même.",
           "prenom": "Prénom de la collègue obligatoire",
           "cumulable": "Cumulable avec un autre code le même jour",
-          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
+          "journee": "Toute la journée (événement sans heures)",
+          "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
+          "fin": "Heure de fin HH:MM (facultatif)"
         }
       },
       "regle_supprimer": {

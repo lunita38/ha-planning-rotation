@@ -107,6 +107,33 @@ def _couleurs_cal(coord) -> dict:
     return {e: perso.get(e) or _PALETTE_CAL[i % len(_PALETTE_CAL)] for i, e in enumerate(cals)}
 
 
+def _modeles_valides(brut) -> dict:
+    """Semaines types : {nom: [{d: 0-6, summary, cal, all_day, debut, fin, span, prenom}]}, nettoyées."""
+    out: dict = {}
+    if not isinstance(brut, dict):
+        return out
+    for nom, items in list(brut.items())[:30]:
+        if not isinstance(items, list):
+            continue
+        propres = []
+        for it in items[:100]:
+            try:
+                d = int(it["d"])
+                summary = str(it["summary"]).strip()[:120]
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not 0 <= d <= 6 or not summary:
+                continue
+            hhmm = lambda v: engine._hhmm(v)  # noqa: E731
+            propres.append({"d": d, "summary": summary, "cal": str(it.get("cal") or ""),
+                            "all_day": bool(it.get("all_day")), "debut": hhmm(it.get("debut")), "fin": hhmm(it.get("fin")),
+                            "span": max(1, min(int(it.get("span") or 1), 7)) if str(it.get("span") or "1").isdigit() else 1,
+                            "prenom": bool(it.get("prenom"))})
+        if propres:
+            out[str(nom).strip()[:40] or "Semaine type"] = propres
+    return out
+
+
 def _config(coord) -> dict:
     conf = coord._conf
     base = asdict(engine.Settings())
@@ -136,7 +163,7 @@ async def ws_config_get(hass, connection, msg):
     vol.Required("type"): "rotation/config_set",
     vol.Optional("regles"): dict, vol.Optional("reglages"): dict,
     vol.Optional("calendriers"): dict, vol.Optional("prenoms"): [str],
-    vol.Optional("couleurs_cal"): dict})
+    vol.Optional("couleurs_cal"): dict, vol.Optional("modeles"): dict})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_config_set(hass, connection, msg):
@@ -164,6 +191,8 @@ async def ws_config_set(hass, connection, msg):
         if not (opts.get(CONF_GARDES) or coord._conf.get(CONF_GARDES)):
             connection.send_error(msg["id"], "invalid_format", "Il faut au moins un calendrier de gardes.")
             return
+    if "modeles" in msg:
+        opts["modeles"] = _modeles_valides(msg["modeles"])
     if "couleurs_cal" in msg:
         opts["couleurs_cal"] = {str(k): str(v) for k, v in msg["couleurs_cal"].items()
                                 if re.fullmatch(r"#[0-9A-Fa-f]{6}", str(v))}
@@ -225,7 +254,8 @@ async def ws_saisie_data(hass, connection, msg):
                    "annexe": coord._conf.get(CONF_ANNEXE) or []}
     couleurs = _couleurs_cal(coord)
     connection.send_result(msg["id"], {"events": events, "regles": cfg["regles"], "prenoms": cfg["prenoms"], "couleurs": couleurs,
-                                       "manque": manque, "calendriers": cal_groupes, "noms": noms})
+                                       "manque": manque, "calendriers": cal_groupes, "noms": noms,
+                                       "modeles": _modeles_valides(coord._conf.get("modeles") or {})})
 
 
 @websocket_api.websocket_command({

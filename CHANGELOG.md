@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0-beta11
+
+- Carte de saisie : outil **Déplacer** (comme la gomme) : touche un jour puis un autre pour y déplacer ses codes et prénom ; si le second est occupé, les deux sont échangés.
+- Carte de saisie : **semaines types** (bouton calendrier) : enregistrer une semaine sous un nom (option `modeles`), puis l'appliquer à une autre semaine, qui perd alors ses codes et prénoms. L'annulation reste possible.
+- Carte de saisie : bouton « ↶ Annuler » pendant 12 s après chaque saisie, gomme ou correction (il rétablit les événements tels qu'ils étaient).
+- Panneau, onglet Règles : « Sauvegarder les règles » affiche (à copier) et télécharge règles, seuils, calendriers et prénoms ; « Restaurer une sauvegarde » les recharge (texte collé, vérifié, puis confirmation avant de tout remplacer).
+- Panneau : sur téléphone, un bouton menu dans le bandeau rouvre le menu latéral de Home Assistant.
+
+- Panneau : la suppression d'une règle demande maintenant une confirmation (message puis bouton rouge).
+
+- Panneau : le code d'une règle existante peut être renommé (la règle est déplacée sous son nouveau code, sans doublon possible).
+
+- Règles : trois nouveaux réglages de saisie, **heure de début**, **heure de fin** (avant le début = le lendemain) et **toute la journée**, dans le panneau et dans « Configurer ». Sans réglage, les horaires restent déduits du calendrier.
+- Carte de saisie : sur un jour déjà occupé, le message au premier appui propose de toucher à nouveau pour remplacer le code, au lieu de ressembler à un refus.
+
 ## 1.3.0-beta10
 
 - Carte de saisie : dans un bandeau (arrêt, congé), un libellé par série de jours au même code ; un nouveau code (y compris [RC], code sans heure comptée) a son propre libellé, le bandeau restant continu.
