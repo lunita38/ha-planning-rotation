@@ -37,9 +37,50 @@ async def _fetch(hass: HomeAssistant, entity_id: str, first: date, last: date) -
             if k not in seen:
                 seen.add(k)
                 out.append({"summary": e.get("summary"), "description": e.get("description"),
-                            "location": e.get("location"), "start": str(e["start"]), "end": str(e["end"])})
+                            "location": e.get("location"), "start": str(e["start"]), "end": str(e["end"]),
+                            "uid": e.get("uid"), "recurrence_id": e.get("recurrence_id")})
         cur = nxt
     return out
+
+
+def _calendar_entity(hass: HomeAssistant, entity_id: str):
+    try:
+        from homeassistant.components.calendar import DATA_COMPONENT
+        comp = hass.data[DATA_COMPONENT]
+    except (ImportError, KeyError):
+        comp = hass.data.get("calendar")
+    ent = comp.get_entity(entity_id) if comp else None
+    if ent is None:
+        raise HomeAssistantError(f"Calendrier introuvable : {entity_id}")
+    return ent
+
+
+async def _async_deplacer(call: ServiceCall) -> dict:
+    """Supprime de la source les événements portant certains codes et les recrée dans la cible
+    si elle n'a aucun événement ce jour-là."""
+    hass, d = call.hass, call.data
+    src = await _fetch(hass, d["source"], d["debut"], d["fin"])
+    dst = await _fetch(hass, d["cible"], d["debut"], d["fin"])
+    items = recopie.plan_deplacement(src, dst, d["codes"])
+    crees = supprimes = 0
+    if d["ecrire"]:
+        source_ent = _calendar_entity(hass, d["source"])
+        for it in items:
+            if it["creer"]:
+                await hass.services.async_call(
+                    "calendar", "create_event",
+                    {"entity_id": d["cible"], **recopie.service_fields(it["event"])}, blocking=True)
+                crees += 1
+            if not it["uid"]:
+                continue
+            await source_ent.async_delete_event(it["uid"], it.get("recurrence_id"))
+            supprimes += 1
+    return {"mode": "ecriture" if d["ecrire"] else "rapport", "trouves": len(items),
+            "a_deplacer": sum(1 for i in items if i["creer"]),
+            "a_supprimer_seulement": sum(1 for i in items if not i["creer"]),
+            "crees": crees, "supprimes": supprimes,
+            "exemples": [{"jour": _iso(i["event"]["start"])[:10], "titre": i["event"]["summary"],
+                          "recreer_dans_cible": i["creer"]} for i in items[:30]]}
 
 
 async def _async_recopier(call: ServiceCall) -> dict:
@@ -75,6 +116,15 @@ async def _async_recopier(call: ServiceCall) -> dict:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     websocket_api.async_register(hass)
+    if not hass.services.has_service("rotation", "deplacer_codes"):
+        hass.services.async_register(
+            "rotation", "deplacer_codes", _async_deplacer,
+            schema=vol.Schema({
+                vol.Required("source"): str, vol.Required("cible"): str, vol.Required("codes"): [str],
+                vol.Required("debut"): vol.Coerce(date.fromisoformat),
+                vol.Required("fin"): vol.Coerce(date.fromisoformat),
+                vol.Optional("ecrire", default=False): bool}),
+            supports_response=SupportsResponse.OPTIONAL)
     if not hass.services.has_service("rotation", "recopier_calendrier"):
         hass.services.async_register(
             "rotation", "recopier_calendrier", _async_recopier,

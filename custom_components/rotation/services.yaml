@@ -21,3 +21,23 @@ recopier_calendrier:
       selector: {number: {min: 0, max: 24, step: 0.25, unit_of_measurement: h}}
     codes_exclus:
       selector: {text: {multiple: true}}
+deplacer_codes:
+  fields:
+    source:
+      required: true
+      selector: {entity: {domain: calendar}}
+    cible:
+      required: true
+      selector: {entity: {domain: calendar}}
+    codes:
+      required: true
+      selector: {text: {multiple: true}}
+    debut:
+      required: true
+      selector: {date: {}}
+    fin:
+      required: true
+      selector: {date: {}}
+    ecrire:
+      default: false
+      selector: {boolean: {}}

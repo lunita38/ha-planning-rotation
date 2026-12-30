@@ -49,3 +49,12 @@ def test_codes_exclus():
            ev("CA", "2026-01-16", "2026-01-17")]
     p = r.plan(src, [], codes_exclus=["spam"])
     assert [e["summary"] for e in p["a_creer"]] == ["CA"] and p["exclus"] == 1
+
+
+def test_deplacement():
+    src = [dict(ev("SPam", "2026-01-15T13:30:00+01:00", "2026-01-15T17:00:00+01:00"), uid="a"),
+           dict(ev("[SPsoi]", "2026-01-16T17:30:00+01:00", "2026-01-16T20:00:00+01:00"), uid="b"),
+           dict(ev("CA", "2026-01-17", "2026-01-18"), uid="c")]
+    dst = [ev("Soir", "2026-01-16T18:00:00+01:00", "2026-01-16T20:00:00+01:00")]
+    out = r.plan_deplacement(src, dst, ["spam", "SPsoi"])
+    assert [(o["uid"], o["creer"]) for o in out] == [("a", True), ("b", False)]
