@@ -199,6 +199,36 @@
           "description": "Codes skipped."
         }
       }
+    },
+    "deplacer_codes": {
+      "name": "Move codes to another calendar",
+      "description": "Deletes events with these codes from the source and recreates them in the target if it has no event that day.",
+      "fields": {
+        "source": {
+          "name": "Source",
+          "description": "Calendar to clean."
+        },
+        "cible": {
+          "name": "Target",
+          "description": "Receiving calendar."
+        },
+        "codes": {
+          "name": "Codes",
+          "description": "Titles to move."
+        },
+        "debut": {
+          "name": "Start",
+          "description": "First day."
+        },
+        "fin": {
+          "name": "End",
+          "description": "Last day."
+        },
+        "ecrire": {
+          "name": "Write",
+          "description": "Off: report only."
+        }
+      }
     }
   }
 }

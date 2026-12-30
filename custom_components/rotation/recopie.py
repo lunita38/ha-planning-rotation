@@ -97,3 +97,21 @@ def service_fields(e: dict) -> dict:
     else:
         out["start_date"], out["end_date"] = e["start"].isoformat(), e["end"].isoformat()
     return out
+
+
+def plan_deplacement(source: list[dict], cible: list[dict], codes: list[str]) -> list[dict]:
+    """Événements de la source portant l'un des codes : à supprimer de la source ;
+    à recréer dans la cible seulement si la cible n'a aucun événement ce jour-là."""
+    wanted = {code_of(c) for c in codes}
+    jours_cible = {_day(normalize(e)["start"]) for e in cible}
+    out, vus = [], set()
+    for raw in source:
+        e = normalize(raw)
+        if code_of(e["summary"]) not in wanted:
+            continue
+        d = _day(e["start"])
+        creer = d not in jours_cible and d not in vus
+        if creer:
+            vus.add(d)
+        out.append({"event": e, "uid": raw.get("uid"), "recurrence_id": raw.get("recurrence_id"), "creer": creer})
+    return out

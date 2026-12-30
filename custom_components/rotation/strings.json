@@ -199,6 +199,36 @@
           "description": "Codes ignorés (ex. SPam, SPsoi), déjà présents ailleurs."
         }
       }
+    },
+    "deplacer_codes": {
+      "name": "Déplacer des codes vers un autre calendrier",
+      "description": "Supprime de la source les événements portant ces codes et les recrée dans la cible s'il n'y a aucun événement ce jour-là. Sans « écrire » : rapport seulement.",
+      "fields": {
+        "source": {
+          "name": "Calendrier source",
+          "description": "Calendrier à nettoyer."
+        },
+        "cible": {
+          "name": "Calendrier cible",
+          "description": "Calendrier qui reçoit les événements."
+        },
+        "codes": {
+          "name": "Codes",
+          "description": "Titres à déplacer (crochets et casse ignorés)."
+        },
+        "debut": {
+          "name": "Début",
+          "description": "Premier jour."
+        },
+        "fin": {
+          "name": "Fin",
+          "description": "Dernier jour."
+        },
+        "ecrire": {
+          "name": "Écrire",
+          "description": "Désactivé : rapport seulement."
+        }
+      }
     }
   }
 }
