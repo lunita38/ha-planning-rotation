@@ -50,7 +50,7 @@ def _is_night_ending(e: dict, day: date) -> bool:
 
 
 def plan(source: list[dict], cible: list[dict], *, code_apres_nuit: str | None = None,
-         duree_h: float | None = None) -> dict:
+         duree_h: float | None = None, codes_exclus: list[str] | None = None) -> dict:
     """Retourne {"a_creer": [...], "deja_present": n, "suspects": [...]}.
 
     code_apres_nuit : un code (ex. « DN ») qui n'est valable que le lendemain d'une nuit,
@@ -58,7 +58,10 @@ def plan(source: list[dict], cible: list[dict], *, code_apres_nuit: str | None =
     et ne sont pas recopiés.
     """
     cu = code_of(code_apres_nuit) if code_apres_nuit else None
+    exclus = {code_of(c) for c in (codes_exclus or [])}
     src = [normalize(e) for e in source]
+    ignores = sum(1 for e in src if code_of(e["summary"]) in exclus)
+    src = [e for e in src if code_of(e["summary"]) not in exclus]
     dst = [normalize(e) for e in cible]
     nuits = src + dst
     present = {_key(e, cu) for e in dst}
@@ -79,7 +82,7 @@ def plan(source: list[dict], cible: list[dict], *, code_apres_nuit: str | None =
             continue
         present.add(k)
         a_creer.append(e)
-    return {"a_creer": a_creer, "deja_present": deja, "suspects": suspects}
+    return {"a_creer": a_creer, "deja_present": deja, "suspects": suspects, "exclus": ignores}
 
 
 def service_fields(e: dict) -> dict:

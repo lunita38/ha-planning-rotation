@@ -42,3 +42,10 @@ def test_dn_sans_nuit_est_suspect():
     p = r.plan(src, [], code_apres_nuit="DN", duree_h=3)
     assert [e["summary"] for e in p["a_creer"]] == ["SDN J 7h30"]
     assert p["suspects"][0]["raison"] == "pas de nuit la veille"
+
+
+def test_codes_exclus():
+    src = [ev("SPam", "2026-01-15T13:30:00+01:00", "2026-01-15T17:00:00+01:00"),
+           ev("CA", "2026-01-16", "2026-01-17")]
+    p = r.plan(src, [], codes_exclus=["spam"])
+    assert [e["summary"] for e in p["a_creer"]] == ["CA"] and p["exclus"] == 1
