@@ -1,5 +1,9 @@
 # Changelog
 
+## À venir
+
+- Service `rotation.recopier_calendrier` : compare un calendrier source (ex. import local) à un calendrier cible (ex. Google) et crée les événements absents. Mode rapport par défaut, rejouable sans doublon, journées entières minuit-minuit reconnues. Option « code valable après une nuit » (ex. DN : une fois par jour, durée donnée, sinon listé comme suspect).
+
 ## 1.2.1
 
 - Correctif : un même jour de congé écrit de deux façons (par exemple « CA » et « [CA] », dans deux calendriers) n'est plus compté deux fois. Idem pour le forfait « à part » et l'arrêt.
