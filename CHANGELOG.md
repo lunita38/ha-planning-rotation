@@ -1,5 +1,9 @@
 # Changelog
 
+## À venir
+
+- Carte de saisie : sur un jour déjà occupé, le message au premier appui propose de toucher à nouveau pour remplacer le code, au lieu de ressembler à un refus.
+
 ## 1.3.0-beta10
 
 - Carte de saisie : dans un bandeau (arrêt, congé), un libellé par série de jours au même code ; un nouveau code (y compris [RC], code sans heure comptée) a son propre libellé, le bandeau restant continu.

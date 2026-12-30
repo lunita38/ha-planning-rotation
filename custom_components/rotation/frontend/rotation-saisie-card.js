@@ -78,7 +78,13 @@ class RotationSaisieCard extends HTMLElement {
   async _act(msg, okMsg) {
     this._busy = true; this._render();
     try { await this._hass.callWS({ type: "rotation/saisie_action", ...msg }); this._toast = okMsg || ""; }
-    catch (e) { this._toast = "⚠ " + (e.message || JSON.stringify(e)); }
+    catch (e) {
+      const m = e.message || JSON.stringify(e);
+      // jour déjà occupé : proposer le remplacement plutôt que de laisser croire à un refus
+      this._toast = msg.action === "saisir" && !msg.remplacer && /un seul code par jour/.test(m)
+        ? m.replace(/ : un seul code par jour\.?$/, "") + " — touche à nouveau ce jour pour le remplacer par " + msg.code
+        : "⚠ " + m;
+    }
     this._busy = false;
     await this._load();
   }
