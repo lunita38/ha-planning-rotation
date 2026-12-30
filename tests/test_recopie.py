@@ -58,3 +58,45 @@ def test_deplacement():
     dst = [ev("Soir", "2026-01-16T18:00:00+01:00", "2026-01-16T20:00:00+01:00")]
     out = r.plan_deplacement(src, dst, ["act-a", "ACT-B"])
     assert [(o["uid"], o["creer"]) for o in out] == [("a", True), ("b", False)]
+
+
+def _j(s, d, h1, h2):
+    return ev(s, f"2026-01-{d:02d}T{h1:02d}:00:00+01:00", f"2026-01-{d:02d}T{h2:02d}:00:00+01:00")
+
+
+def test_codes_inclus_et_exclus():
+    src = [_j("ACT-A", 5, 9, 12), _j("FORFAIT", 5, 13, 14), _j("REUNION", 6, 9, 10)]
+    assert [e["summary"] for e in r.plan(src, [], codes_inclus=["act-a"])["a_creer"]] == ["ACT-A"]
+    p = r.plan(src, [], codes_exclus=["ACT-A"])
+    assert sorted(e["summary"] for e in p["a_creer"]) == ["FORFAIT", "REUNION"] and p["exclus"] == 1
+
+
+def test_controle_suivre_un_code_et_un_par_jour():
+    src = [_j("MATIN", 5, 8, 12), _j("SUITE", 6, 9, 10), _j("SUITE", 6, 10, 13), _j("SUITE", 9, 10, 13)]
+    c = [{"codes": ["SUITE"], "un_par_jour": True, "duree_h": 3, "apres": "MATIN"}]
+    p = r.plan(src, [], controles=c)
+    sus = {(s["start"].day, s["raison"]) for s in p["suspects"]}
+    assert (6, "durée différente de 3 h") in sus and (9, "pas de « MATIN » la veille") in sus
+    assert [(e["summary"], e["start"].day) for e in p["a_creer"] if e["summary"] == "SUITE"] == [("SUITE", 6)]
+
+
+def test_forcer_un_suspect():
+    src = [_j("SUITE", 9, 10, 13)]
+    c = [{"codes": ["SUITE"], "apres": "nuit"}]
+    assert r.plan(src, [], controles=c)["a_creer"] == []
+    p = r.plan(src, [], controles=c, forcer=["2026-01-09|suite"])
+    assert len(p["a_creer"]) == 1 and p["suspects"] == []
+
+
+def test_options_details_et_journees_entieres():
+    src = [ev("ACT-A", "2026-01-05T09:00:00+01:00", "2026-01-05T10:00:00+01:00", description="d", location="l"),
+           ev("Prénom", "2026-01-05", "2026-01-06")]
+    p = r.plan(src, [], garder_details=False, inclure_journee=False)
+    assert len(p["a_creer"]) == 1 and p["a_creer"][0]["description"] is None and p["a_creer"][0]["location"] is None
+
+
+def test_traites_pour_deplacer():
+    a = _j("ACT-A", 5, 9, 10); b = _j("ACT-A", 6, 9, 10)
+    a["uid"] = "u1"; b["uid"] = "u2"
+    p = r.plan([a, b], [a])
+    assert sorted(e["uid"] for e in p["traites"]) == ["u1", "u2"] and p["deja_present"] == 1

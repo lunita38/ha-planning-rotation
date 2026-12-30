@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.5
+
+**Onglet Recopie** dans le panneau de réglages : copier ou déplacer les événements d'un calendrier vers un autre, en trois étapes avec un rapport avant toute écriture.
+- Période au choix (cette année, 12 derniers mois, année passée, tout l'historique, dates précises).
+- Quoi copier : tout, seulement certains codes, ou tout sauf certains codes.
+- Copier ou déplacer (retire de la source ce qui est dans la cible).
+- Contrôles facultatifs par code : un seul par jour, durée attendue, doit suivre une nuit ou un autre code. Les événements qui ne passent pas un contrôle sont listés « à vérifier » et peuvent être cochés pour être copiés quand même.
+- Options : garder description et lieu, inclure les journées entières.
+- Le service `rotation.recopier_calendrier` gagne `codes_inclus`, `mode`, `controles`, `forcer`, `garder_details`, `inclure_journee` ; nouvelle commande WebSocket `rotation/recopie`. L'ancien couple `code_apres_nuit` / `duree_h` continue de fonctionner.
+
 ## 1.3.0
 
 Saisie et édition directement dans l'agenda. Cette version regroupe les préversions 1.3.0-beta1 à beta12 (détail ci-dessous).

@@ -21,6 +21,21 @@ recopier_calendrier:
       selector: {number: {min: 0, max: 24, step: 0.25, unit_of_measurement: h}}
     codes_exclus:
       selector: {text: {multiple: true}}
+    codes_inclus:
+      selector: {text: {multiple: true}}
+    mode:
+      default: copier
+      selector: {select: {options: [copier, deplacer]}}
+    controles:
+      selector: {object: {}}
+    forcer:
+      selector: {text: {multiple: true}}
+    garder_details:
+      default: true
+      selector: {boolean: {}}
+    inclure_journee:
+      default: true
+      selector: {boolean: {}}
 deplacer_codes:
   fields:
     source:

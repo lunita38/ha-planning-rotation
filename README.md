@@ -19,6 +19,7 @@ Réservé aux administrateurs. Tous les réglages sur un seul écran, avec une e
 - **Calendriers** : calendriers lus, par rôle (gardes, réunions, annexes, jours fériés). Le premier calendrier de gardes reçoit la saisie par défaut.
 - **Seuils** : alerte sur 7 jours, semaine chargée, heures théoriques, plage de nuit.
 - **Prénoms** : prénoms proposés en un tap lors de la saisie.
+- **Recopie** : copier ou déplacer des événements d'un calendrier vers un autre, en trois étapes (calendriers, période et options, rapport). Rien n'est écrit avant que tu confirmes le rapport.
 Le panneau lit et écrit les mêmes réglages que « Configurer ».
 
 ## Carte de saisie
@@ -38,7 +39,16 @@ Les services écrivent dans les calendriers (ils doivent accepter l'écriture, p
 Chaque règle peut avoir un **calendrier d'écriture** propre ; sinon c'est le premier calendrier de gardes.
 
 ## Recopie entre calendriers
-- `rotation.recopier_calendrier` (`source`, `cible`, `debut`, `fin`, `ecrire`, `codes_exclus`, `code_apres_nuit`, `duree_h`) : crée dans la cible les événements absents (sans doublon, rejouable). Sans `ecrire`, ne fait qu'un rapport. Appelle-le par périodes d'un an : sur de longues périodes la réponse peut arriver trop tard, mais le travail continue.
+Onglet **Recopie** du panneau (administrateurs), ou service `rotation.recopier_calendrier`.
+- Source et cible : n'importe quel calendrier de Home Assistant (la cible doit accepter l'écriture).
+- Période : cette année, 12 derniers mois, année passée, tout l'historique ou dates précises (le panneau travaille par tranches d'un an).
+- Quoi copier : tout, seulement certains codes (`codes_inclus`) ou tout sauf certains codes (`codes_exclus`). Les codes viennent de tes règles.
+- Copier ou déplacer (`mode: deplacer` retire de la source ce qui est maintenant dans la cible).
+- Contrôles facultatifs (`controles`), par code : un seul événement par jour, durée attendue, doit suivre un événement de nuit ou un autre code. Exemple : `controles: [{codes: [ACT-A], un_par_jour: true, duree_h: 3, apres: nuit}]`. Un événement qui ne passe pas son contrôle est « à vérifier » : il n'est pas copié, sauf si tu le coches dans le rapport (`forcer: ["AAAA-MM-JJ|code"]`).
+- `garder_details` (description et lieu) et `inclure_journee` (journées entières), activés par défaut.
+- Sans `ecrire`, le service ne fait qu'un rapport (déjà présents, à créer par mois, à vérifier). La recopie est rejouable : un événement déjà présent n'est jamais recréé.
+- `rotation.recopier_calendrier` (`source`, `cible`, `debut`, `fin`, `ecrire`, `mode`, `codes_inclus`, `codes_exclus`, `controles`, `forcer`, `garder_details`, `inclure_journee`, et l'ancien couple `code_apres_nuit` / `duree_h`). Appelle-le par périodes d'un an : sur de longues périodes la réponse peut arriver trop tard, mais le travail continue.
+- Commande WebSocket `rotation/recopie` (administrateurs) : même chose pour le panneau.
 - `rotation.deplacer_codes` (`source`, `cible`, `codes`, `debut`, `fin`, `ecrire`) : supprime de la source les événements portant ces codes et les recrée dans la cible s'il n'y a aucun événement ce jour-là.
 
 ## Réglages (Configurer)
