@@ -160,5 +160,41 @@
         "accole": "Repos collé aux congés"
       }
     }
+  },
+  "services": {
+    "recopier_calendrier": {
+      "name": "Recopier un calendrier",
+      "description": "Compare un calendrier source (ex. import local) avec un calendrier cible (ex. Google) et crée dans la cible les événements absents. Sans « écrire », ne fait qu'un rapport.",
+      "fields": {
+        "source": {
+          "name": "Calendrier source",
+          "description": "Calendrier à recopier."
+        },
+        "cible": {
+          "name": "Calendrier cible",
+          "description": "Calendrier qui reçoit les événements manquants (doit accepter l'écriture)."
+        },
+        "debut": {
+          "name": "Début",
+          "description": "Premier jour à comparer."
+        },
+        "fin": {
+          "name": "Fin",
+          "description": "Dernier jour à comparer."
+        },
+        "ecrire": {
+          "name": "Écrire",
+          "description": "Désactivé : rapport seulement. Activé : crée les événements manquants."
+        },
+        "code_apres_nuit": {
+          "name": "Code valable après une nuit",
+          "description": "Code (ex. DN) recopié seulement si la veille finit par une nuit, une fois par jour ; les autres sont listés comme suspects."
+        },
+        "duree_h": {
+          "name": "Durée de ce code",
+          "description": "Durée attendue en heures (ex. 3)."
+        }
+      }
+    }
   }
 }

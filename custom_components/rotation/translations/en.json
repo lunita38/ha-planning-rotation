@@ -160,5 +160,41 @@
         "accole": "Repos collé aux congés"
       }
     }
+  },
+  "services": {
+    "recopier_calendrier": {
+      "name": "Copy a calendar",
+      "description": "Compares a source calendar with a target calendar and creates the missing events in the target. Without 'write', only returns a report.",
+      "fields": {
+        "source": {
+          "name": "Source calendar",
+          "description": "Calendar to copy."
+        },
+        "cible": {
+          "name": "Target calendar",
+          "description": "Calendar receiving the missing events."
+        },
+        "debut": {
+          "name": "Start",
+          "description": "First day."
+        },
+        "fin": {
+          "name": "End",
+          "description": "Last day."
+        },
+        "ecrire": {
+          "name": "Write",
+          "description": "Off: report only. On: creates missing events."
+        },
+        "code_apres_nuit": {
+          "name": "Code valid after a night",
+          "description": "Code copied only after a night, once a day; others are listed as suspects."
+        },
+        "duree_h": {
+          "name": "Duration of that code",
+          "description": "Expected duration in hours."
+        }
+      }
+    }
   }
 }

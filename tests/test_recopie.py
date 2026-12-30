@@ -1,0 +1,44 @@
+import pathlib, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import importlib.util
+spec = importlib.util.spec_from_file_location("recopie", pathlib.Path(__file__).resolve().parents[1] / "custom_components/rotation/recopie.py")
+r = importlib.util.module_from_spec(spec); spec.loader.exec_module(r)
+
+
+def ev(s, a, b, **k):
+    return {"summary": s, "start": a, "end": b, **k}
+
+
+def test_journee_entiere_minuit_minuit_egale_vraie_journee():
+    src = [ev("Eve", "2026-01-03T00:00:00+01:00", "2026-01-04T00:00:00+01:00")]
+    dst = [ev("Eve", "2026-01-03", "2026-01-04")]
+    p = r.plan(src, dst)
+    assert p["a_creer"] == [] and p["deja_present"] == 1
+
+
+def test_manquant_cree_et_rejouable():
+    src = [ev("SDN 20h", "2026-01-03T20:00:00+01:00", "2026-01-04T08:00:00+01:00")]
+    p = r.plan(src, [])
+    assert len(p["a_creer"]) == 1
+    p2 = r.plan(src, [src[0]])
+    assert p2["a_creer"] == []
+
+
+def test_dn_apres_nuit_un_seul_de_3h():
+    nuit = ev("SDN 20h", "2026-01-04T20:00:00+01:00", "2026-01-05T08:00:00+01:00")
+    src = [nuit,
+           ev("DN", "2026-01-05T09:00:00+01:00", "2026-01-05T10:00:00+01:00"),
+           ev("DN", "2026-01-05T10:00:00+01:00", "2026-01-05T13:00:00+01:00"),
+           ev("[DN]", "2026-01-05T10:00:00+01:00", "2026-01-05T13:00:00+01:00")]
+    dst = [nuit]
+    p = r.plan(src, dst, code_apres_nuit="DN", duree_h=3)
+    assert len(p["a_creer"]) == 1 and p["a_creer"][0]["end"].hour == 13
+    assert len(p["suspects"]) == 1  # le DN d'1 h
+
+
+def test_dn_sans_nuit_est_suspect():
+    jour = ev("SDN J 7h30", "2026-01-04T07:30:00+01:00", "2026-01-04T15:00:00+01:00")
+    src = [jour, ev("DN", "2026-01-05T10:00:00+01:00", "2026-01-05T13:00:00+01:00")]
+    p = r.plan(src, [], code_apres_nuit="DN", duree_h=3)
+    assert [e["summary"] for e in p["a_creer"]] == ["SDN J 7h30"]
+    assert p["suspects"][0]["raison"] == "pas de nuit la veille"
