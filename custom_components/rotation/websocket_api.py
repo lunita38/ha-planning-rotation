@@ -231,7 +231,7 @@ async def ws_saisie_data(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "rotation/saisie_action",
     vol.Required("action"): vol.In(["saisir", "vider", "prenom", "ajouter", "modifier", "supprimer"]),
-    vol.Optional("jour"): str, vol.Optional("code"): str, vol.Optional("prenom"): str,
+    vol.Optional("jour"): str, vol.Optional("code"): str, vol.Optional("remplacer"): bool, vol.Optional("prenom"): str,
     vol.Optional("debut"): str, vol.Optional("fin"): str, vol.Optional("summary"): str,
     vol.Optional("calendrier"): str, vol.Optional("ancien_calendrier"): str, vol.Optional("uid"): str,
     vol.Optional("recurrence_id"): vol.Any(str, None), vol.Optional("journee_entiere"): bool,
@@ -250,6 +250,8 @@ async def ws_saisie_action(hass, connection, msg):
             for k in ("code", "prenom", "debut", "fin"):
                 if msg.get(k):
                     data[k] = msg[k]
+            if msg.get("remplacer") and a == "saisir":
+                data["remplacer"] = True
             if a == "prenom":
                 data["prenom"] = msg.get("prenom", "")
             res = await hass.services.async_call("rotation", service, data, blocking=True, return_response=True)

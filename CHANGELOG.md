@@ -2,6 +2,8 @@
 
 ## À venir
 
+- Saisie rapide : un second appui sur un jour dans les 2 secondes remplace le code qui vient d'y être posé (au lieu de l'ajouter ou de le refuser).
+
 - Carte de saisie : les événements qui ne sont pas des codes (réunions, rendez-vous…) s'affichent avec la couleur de leur calendrier (couleur automatique par calendrier). Panneau, onglet Calendriers : un sélecteur de couleur par calendrier ; cette couleur s'applique aussi aux codes dont la règle n'a pas de couleur.
 - Correctif : une règle à joker (ex. `{*`) ne s'applique plus à tous les titres inconnus (jours entiers hachurés à tort).
 

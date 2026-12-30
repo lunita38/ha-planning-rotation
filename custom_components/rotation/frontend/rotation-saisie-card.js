@@ -85,7 +85,13 @@ class RotationSaisieCard extends HTMLElement {
 
   _tapDay(jour) {
     const a = this._active;
-    if (a && a.type === "code") return this._act({ action: "saisir", jour, code: a.code }, `${a.code} ajouté le ${jour.slice(8)}/${jour.slice(5, 7)}`);
+    if (a && a.type === "code") {
+      // nouvel appui sur le même jour dans les 2 s : le code qu'on vient de poser est remplacé
+      const l = this._last, rec = !!l && l.jour === jour && Date.now() - l.t < 2000;
+      this._last = { jour, t: Date.now() };
+      return this._act({ action: "saisir", jour, code: a.code, ...(rec ? { remplacer: true } : {}) },
+        `${a.code} ${rec ? "remplace" : "ajouté"} le ${jour.slice(8)}/${jour.slice(5, 7)}`).then(() => { if (this._last) this._last.t = Date.now(); });
+    }
     if (a && a.type === "gomme") return this._act({ action: "vider", jour }, "Jour vidé");
     this._sheet = { type: "day", jour }; this._toast = ""; this._render();
   }
