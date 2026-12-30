@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0-beta5
+
+- Correctif recopie : une nuit qui traverse le changement d'heure (début en heure d'hiver, fin en heure d'été) faisait échouer la création (« same timezone »).
+
 ## 1.3.0-beta4
 
 - Correctif `rotation.deplacer_codes` : la suppression ne trouvait pas l'identifiant des événements (le service de lecture de Home Assistant ne le renvoie pas) ; lecture directe par le calendrier.
