@@ -2,6 +2,8 @@
 
 ## À venir
 
+- Carte de saisie, fenêtre du jour : les pastilles de code (événements du jour, « Ajouter un code », raccourcis) reprennent le style des cases de la grille (pleine, contour pour les repos, pointillé pour les provisoires). Le formulaire d'ajout choisit d'abord la catégorie de calendrier (gardes, réunions, annexe), puis le calendrier de cette catégorie.
+
 - Carte de saisie : un événement avec horaires qui n'est pas un code s'affiche en petite étiquette à la couleur de son calendrier dans la case (la case reste « repos » ou celle du code), et non plus en case pleine.
 
 - Carte de saisie : un titre inconnu en journée entière est une note (petit texte dans la case, sous le code ou sous « repos »), plus une case pleine.

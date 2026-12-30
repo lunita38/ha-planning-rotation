@@ -104,13 +104,7 @@ class RotationSaisieCard extends HTMLElement {
     const mois = addDays(this._start, 14).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
     const pal = this._palette();
     const act = this._active;
-    const chipHtml = (k) => {
-      const c = this._color(k), neutral = c.startsWith("var(");
-      let fg = "#fff";
-      if (neutral) fg = "var(--card-background-color)";
-      else if (c[0] === "#") { const n = parseInt(c.slice(1), 16); fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff"; }
-      return `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="background:${esc(c)};color:${fg}">${esc(d.regles[k].libelle || k)}</button>`;
-    };
+    const chipHtml = (k) => `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="${esc(this._pill(k))}">${esc(d.regles[k].libelle || k)}</button>`;
     let h = `<style>${this._css()}</style><ha-card>
       <div class="head"><button class="ic" data-a="prev">‹</button><div class="ttl">${esc(mois)}</div>
         <button class="ic" data-a="next">›</button><button class="chip sm" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
@@ -279,6 +273,19 @@ class RotationSaisieCard extends HTMLElement {
       `border-radius:12px;background:${bg};color:${fg};border:${bd}`);
   }
 
+  // style d'une pastille de code, identique à celui des cases de la grille
+  _pill(summary, kind, cal) {
+    const r = this._rule(summary), c0 = this._color(summary, kind, cal);
+    const neutral = c0.startsWith("var(");
+    const rest = /^\[/.test(summary || "") || (r && (r.famille === "repos" || r.famille === "annexe"));
+    const prov = /^\(/.test(summary || "");
+    const ln = prov ? "dashed" : "solid";
+    if (rest) { const c = neutral ? "var(--primary-text-color)" : c0; return `background:color-mix(in srgb,${c} 8%,transparent);color:color-mix(in srgb,${c} 85%,var(--primary-text-color));border:2px ${ln} ${c}`; }
+    if (neutral) return `background:var(--primary-text-color);color:var(--card-background-color);border:2px ${ln} transparent`;
+    const n = parseInt(c0.slice(1), 16), fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff";
+    return `background:${c0};color:${fg};border:2px ${ln} color-mix(in srgb,${c0} 70%,#000)`;
+  }
+
   _chips(d) {
     return d.others.slice(0, 2).map((e) => {
       const c = this._calColor(e.cal), n = parseInt(c.slice(1), 16);
@@ -302,26 +309,31 @@ class RotationSaisieCard extends HTMLElement {
       body += `<div class="lst">` + (evs.length ? evs.map((e) => {
         const heures = e.all_day ? "journée" : `${hm(e.start)}–${hm(e.end)}`;
         const nom = esc(d.noms[e.cal] || e.cal);
-        return `<div class="item"><span class="ev big" style="--c:${esc(this._color(e.summary, e.kind, e.cal))}">${esc(e.summary)}</span>
+        return `<div class="item"><span class="sol" style="${esc(this._pill(e.summary, e.kind, e.cal))}">${esc(e.summary)}</span>
           <span class="sub">${heures} · ${nom}${e.editable ? "" : " · lecture seule"}</span>
           ${e.editable ? `<button class="ic" data-edit="${evs.indexOf(e)}">✎</button><button class="ic" data-del="${evs.indexOf(e)}">🗑</button>` : ""}</div>`;
       }).join("") : `<div class="sub">Aucun événement.</div>`) + `</div>`;
       body += `<div class="lab">Prénom de la collègue${pren ? ` : <b>${esc(pren.summary)}</b>` : ""}</div><div class="pal wrap">
         ${d.prenoms.map((p) => `<button class="chip ${pren && pren.summary === p ? "on" : ""}" data-pren="${esc(p)}">${esc(p)}</button>`).join("")}
         <input id="pn" placeholder="Autre prénom" /><button class="chip" data-pren-ok="1">OK</button>${pren ? '<button class="chip" data-pren="">Retirer</button>' : ""}</div>`;
-      body += `<div class="lab">Ajouter un code</div><div class="pal wrap">${this._palette().map((k) => `<button class="chip" data-addcode="${esc(k)}" style="--c:${esc(this._color(k))}"><i></i>${esc(d.regles[k].libelle || k)}</button>`).join("")}</div>
+      body += `<div class="lab">Ajouter un code</div><div class="pal wrap">${this._palette().map((k) => `<button class="sol" data-addcode="${esc(k)}" style="${esc(this._pill(k))}">${esc(d.regles[k].libelle || k)}</button>`).join("")}</div>
         <div class="btns"><button class="chip" data-a="addday">＋ Autre événement ce jour</button><button class="chip" data-a="close">Fermer</button></div>`;
     } else {
-      const e = s.ev || {};
+      const e = s.ev ? s.ev : { ...(s.draft || {}), all_day: s.draft ? s.draft.all : undefined, start: s.draft && s.draft.deb, end: s.draft && s.draft.fin, location: s.draft && s.draft.lieu };
+      const CATS = [["gardes", "Gardes"], ["reunions", "Réunions"], ["annexe", "Annexe"]];
       const cals = [...d.calendriers.gardes, ...d.calendriers.reunions, ...d.calendriers.annexe];
-      const all = e.all_day !== false;
+      const cur = e.cal || s.cal || cals[0];
+      const cat = s.cat || (CATS.find(([k]) => (d.calendriers[k] || []).includes(cur)) || CATS[0])[0];
+      const dispo = (d.calendriers[cat] || []).length ? d.calendriers[cat] : cals;
+      const all = s.draft && !s.ev ? !!s.draft.all : e.all_day !== false;
       body = `<h3>${s.ev ? "Corriger l'événement" : "Nouvel événement"}</h3>
-        <label>Calendrier</label><select id="f-cal">${cals.map((c) => `<option value="${esc(c)}" ${(e.cal || s.cal || cals[0]) === c ? "selected" : ""}>${esc(d.noms[c] || c)}</option>`).join("")}</select>
+        ${s.ev ? "" : `<label>Catégorie</label>`}<div class="pal wrap">${s.ev ? "" : CATS.filter(([k]) => (d.calendriers[k] || []).length).map(([k, l]) => `<button class="chip ${cat === k ? "on" : ""}" data-cat="${k}">${l}</button>`).join("")}</div>
+        <label>Calendrier</label><select id="f-cal">${(s.ev ? cals : dispo).map((c) => `<option value="${esc(c)}" ${cur === c ? "selected" : ""}>${esc(d.noms[c] || c)}</option>`).join("")}</select>
         <label>Titre</label><input id="f-sum" value="${esc(e.summary || "")}" />
         <label>Jour</label><input id="f-jour" type="date" value="${esc(e.jour || s.jour || iso(new Date()))}" />
         <label class="chk"><input id="f-all" type="checkbox" ${all ? "checked" : ""} /> Journée entière</label>
-        <div class="two" id="f-h" style="${all ? "display:none" : ""}"><div><label>Début</label><input id="f-deb" type="time" value="${esc(e.all_day === false ? hm(e.start) : "09:00")}" /></div>
-        <div><label>Fin</label><input id="f-fin" type="time" value="${esc(e.all_day === false ? hm(e.end) : "10:00")}" /></div></div>
+        <div class="two" id="f-h" style="${all ? "display:none" : ""}"><div><label>Début</label><input id="f-deb" type="time" value="${esc(s.draft && !s.ev ? (s.draft.deb || "09:00") : e.all_day === false ? hm(e.start) : "09:00")}" /></div>
+        <div><label>Fin</label><input id="f-fin" type="time" value="${esc(s.draft && !s.ev ? (s.draft.fin || "10:00") : e.all_day === false ? hm(e.end) : "10:00")}" /></div></div>
         <label>Lieu (facultatif)</label><input id="f-lieu" value="${esc(e.location || "")}" />
         <div class="btns"><button class="chip on" data-a="save">Enregistrer</button>${s.ev ? '<button class="chip" data-a="del-ev">Supprimer</button>' : ""}<button class="chip" data-a="close">Annuler</button></div>`;
     }
@@ -342,6 +354,8 @@ class RotationSaisieCard extends HTMLElement {
     on('[data-a="add"]', () => { this._sheet = { type: "form", jour: iso(new Date()) }; this._render(); });
     on('[data-a="addday"]', () => { this._sheet = { type: "form", jour: this._sheet.jour }; this._render(); });
     on('[data-a="close"]', () => { this._sheet = null; this._render(); });
+    on("[data-cat]", (el) => { const g = (i) => this.shadowRoot.getElementById(i); const s0 = this._sheet; if (s0.ev) return;
+      s0.cat = el.dataset.cat; s0.draft = { summary: g("f-sum").value, jour: g("f-jour").value, all: g("f-all").checked, deb: g("f-deb").value, fin: g("f-fin").value, lieu: g("f-lieu").value }; s0.cal = null; this._render(); });
     const jour = this._sheet && this._sheet.jour;
     on("[data-addcode]", (el) => { this._sheet = null; this._act({ action: "saisir", jour, code: el.dataset.addcode }, "Ajouté"); });
     on("[data-pren]", (el) => { this._sheet = null; this._act({ action: "prenom", jour, prenom: el.dataset.pren }, "Prénom enregistré"); });
@@ -398,7 +412,7 @@ class RotationSaisieCard extends HTMLElement {
     .gom ha-icon{--mdc-icon-size:21px}.gom.on{background:var(--primary-text-color);color:var(--card-background-color);box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color)}
     .stopb{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:700}.tip{font-size:11.5px;opacity:.6}
     .pal2{display:flex;flex-wrap:wrap;gap:5px;padding:4px 4px 2px}
-    .sol{border:0;border-radius:13px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
+    .sol{border:2px solid transparent;border-radius:13px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
     .sol.on{box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color);transform:scale(1.04)}
     .toast{margin:6px 4px 0;padding:6px 10px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
     .busy{position:absolute;inset:0;background:color-mix(in srgb,var(--card-background-color) 60%,transparent);display:flex;align-items:center;justify-content:center;font-weight:600}
