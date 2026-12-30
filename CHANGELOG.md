@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0-beta7
+
+- **Panneau Rotation** dans le menu latéral (administrateurs) : toutes les règles sur un écran (liste par groupe, fiche en feuille du bas avec aide sous chaque champ), calendriers par rôle, seuils et prénoms des collègues. Lit et écrit les mêmes réglages que « Configurer ». Commandes `rotation/config_get` et `rotation/config_set`.
+
 ## 1.3.0-beta6
 
 - Règles : trois nouveaux réglages dans « Configurer » : **prénom obligatoire** (saisie), **cumulable** avec un autre code le même jour, et **calendrier d'écriture** du code (vide = calendrier de saisie par défaut).
@@ -15,15 +19,15 @@
 
 ## 1.3.0-beta3
 
-- Service `rotation.deplacer_codes` : supprime d'un calendrier les événements portant certains codes (ex. SPam, SPsoi) et les recrée dans un autre s'il n'y a aucun événement ce jour-là. Rapport par défaut.
+- Service `rotation.deplacer_codes` : supprime d'un calendrier les événements portant certains codes (ex. ACT-A, ACT-B) et les recrée dans un autre s'il n'y a aucun événement ce jour-là. Rapport par défaut.
 
 ## 1.3.0-beta2
 
-- Service de recopie : nouveau champ « codes à ne pas recopier » (ex. SPam, SPsoi).
+- Service de recopie : nouveau champ « codes à ne pas recopier » (ex. ACT-A, ACT-B).
 
 ## 1.3.0-beta1
 
-- Service `rotation.recopier_calendrier` : compare un calendrier source (ex. import local) à un calendrier cible (ex. Google) et crée les événements absents. Mode rapport par défaut, rejouable sans doublon, journées entières minuit-minuit reconnues. Option « code valable après une nuit » (ex. DN : une fois par jour, durée donnée, sinon listé comme suspect).
+- Service `rotation.recopier_calendrier` : compare un calendrier source (ex. import local) à un calendrier cible (ex. Google) et crée les événements absents. Mode rapport par défaut, rejouable sans doublon, journées entières minuit-minuit reconnues. Option « code valable après une nuit » (ex. SUITE : une fois par jour, durée donnée, sinon listé comme suspect).
 
 ## 1.2.1
 

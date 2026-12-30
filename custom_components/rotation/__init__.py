@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
 
 import voluptuous as vol
@@ -14,6 +15,7 @@ from . import engine, recopie, saisie, websocket_api
 from .const import CONF_GARDES
 from .coordinator import RotationCoordinator
 
+PANEL_URL = "/rotation_static/rotation-panel.js"
 PLATFORMS = ["sensor", "binary_sensor"]
 CHUNK_DAYS = 90
 
@@ -271,8 +273,26 @@ async def _async_prenom(call: ServiceCall) -> dict:
     return {"prenom": d["prenom"].strip(), "remplace": len(prenoms)}
 
 
+async def _async_register_panel(hass: HomeAssistant) -> None:
+    """Panneau « Rotation » dans le menu latéral (admin seulement)."""
+    if hass.data.get("rotation_panel"):
+        return
+    from homeassistant.components import panel_custom
+    from homeassistant.components.http import StaticPathConfig
+    from homeassistant.loader import async_get_integration
+    version = (await async_get_integration(hass, "rotation")).version
+    path = Path(__file__).parent / "frontend" / "rotation-panel.js"
+    await hass.http.async_register_static_paths([StaticPathConfig(PANEL_URL, str(path), False)])
+    await panel_custom.async_register_panel(
+        hass, webcomponent_name="rotation-panel", frontend_url_path="rotation",
+        module_url=f"{PANEL_URL}?v={version}", sidebar_title="Rotation", sidebar_icon="mdi:calendar-sync",
+        require_admin=True, config={})
+    hass.data["rotation_panel"] = True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     websocket_api.async_register(hass)
+    await _async_register_panel(hass)
     if not hass.services.has_service("rotation", "saisir"):
         jour = {vol.Required("jour"): vol.Coerce(date.fromisoformat)}
         hass.services.async_register(
