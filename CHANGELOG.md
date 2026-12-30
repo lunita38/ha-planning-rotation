@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0-beta1 (préversion)
+## 1.3.0-beta1
 
 - Service `rotation.recopier_calendrier` : compare un calendrier source (ex. import local) à un calendrier cible (ex. Google) et crée les événements absents. Mode rapport par défaut, rejouable sans doublon, journées entières minuit-minuit reconnues. Option « code valable après une nuit » (ex. DN : une fois par jour, durée donnée, sinon listé comme suspect).
 
