@@ -214,7 +214,7 @@ class RotationSaisieCard extends HTMLElement {
     const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
     const dt = parse(k);
     return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
-      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", others, note: notes.map((e) => e.summary).join(" · "), main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
+      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", bandCode: (atEv ? atEv.summary : ((evs.find((e) => (this._rule(e.summary) || {}).role === "conge") || {}).summary || "")), others, note: notes.map((e) => e.summary).join(" · "), main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
       extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
   }
   _cellHtml(d, idx, days) {
@@ -239,12 +239,20 @@ class RotationSaisieCard extends HTMLElement {
       const prev = col > 0 && same(idx - 1), next = col < 6 && same(idx + 1);
       let s0 = idx; while (s0 % 7 > 0 && same(s0 - 1)) s0--;
       let e0 = idx; while (e0 % 7 < 6 && same(e0 + 1)) e0++;
-      const show = idx === s0 + Math.floor((e0 - s0) / 2), isAt = d.band === "at";
+      const isAt = d.band === "at";
+      // série de jours au même code : un libellé par série (les jours sans code reprennent celui d'à côté)
+      const lbl = []; for (let j = s0; j <= e0; j++) lbl.push(days[j].bandCode || "");
+      for (let j = 1; j < lbl.length; j++) if (!lbl[j]) lbl[j] = lbl[j - 1];
+      for (let j = lbl.length - 2; j >= 0; j--) if (!lbl[j]) lbl[j] = lbl[j + 1];
+      const my = lbl[idx - s0];
+      let a0 = idx - s0; while (a0 > 0 && lbl[a0 - 1] === my) a0--;
+      let a1 = idx - s0; while (a1 < lbl.length - 1 && lbl[a1 + 1] === my) a1++;
+      const show = idx - s0 === a0 + Math.floor((a1 - a0) / 2);
       const w = isAt ? 1.5 : 2, r1 = prev ? 0 : 12, r2 = next ? 0 : 12, CAC = "#D81B60";
       const st = `border-style:solid;border-width:${w}px ${next ? 0 : w}px ${w}px ${prev ? 0 : w}px;margin:0 ${next ? -2 : 0}px 0 ${prev ? -2 : 0}px;border-radius:${r1}px ${r2}px ${r2}px ${r1}px;`
         + (isAt ? "border-color:color-mix(in srgb,var(--primary-text-color) 60%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--primary-text-color) 22%,transparent) 0 6px,transparent 6px 12px);"
           : `border-color:${CAC};background:color-mix(in srgb,${CAC} 22%,transparent);color:color-mix(in srgb,${CAC} 85%,var(--primary-text-color));`);
-      const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(days.slice(s0, e0 + 1).map((x) => x.atName).find((t) => t && t !== "{AT}") || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>CA</div>`) : "<div></div>";
+      const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(my || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>${esc(my || "CA")}</div>`) : "<div></div>";
       return wrap(`${head("plain")}${lab}${d.today ? auj : '<div style="min-height:11px"></div>'}`, st);
     }
     if (!d.main) {
