@@ -1,6 +1,6 @@
 # Changelog
 
-## À venir
+## 1.3.0-beta10
 
 - Carte de saisie : dans un bandeau (arrêt, congé), un libellé par série de jours au même code ; un nouveau code (y compris [RC], code sans heure comptée) a son propre libellé, le bandeau restant continu.
 
