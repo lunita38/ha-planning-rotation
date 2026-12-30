@@ -41,7 +41,15 @@ class RotationPanel extends HTMLElement {
   set panel(p) { this._panel = p; }
 
   async _load() {
-    try { this._cfg = await this._hass.callWS({ type: "rotation/config_get" }); } catch (e) { this._msg = "Lecture impossible : " + (e.message || e); }
+    // Après un enregistrement, l'intégration se recharge quelques secondes : on réessaie.
+    for (let i = 0; i < 8; i++) {
+      try { this._cfg = await this._hass.callWS({ type: "rotation/config_get" }); this._msg = this._msg.startsWith("Lecture") ? "" : this._msg; break; }
+      catch (e) {
+        this._msg = "Lecture impossible : " + (e.message || e);
+        if (e && e.code !== "not_loaded") break;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
     this._render();
   }
   async _save(part, okMsg) {

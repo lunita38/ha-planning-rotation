@@ -52,3 +52,30 @@ def prenom_manquant(codes_du_jour: list[str], prenoms: list[str], regles: dict, 
     """Vrai si un code du jour exige un prénom et qu'aucun n'est saisi."""
     exige = any((regles.get(canon(c)) and regles[canon(c)].prenom) for c in codes_du_jour)
     return exige and not prenoms
+
+
+def jours_prenom_manquant(evenements: list[dict], regle_pour, canon) -> list[str]:
+    """Jours (AAAA-MM-JJ) où un code exige un prénom et où aucun prénom n'est saisi.
+
+    `regle_pour(titre)` renvoie la règle du code ou None ; un événement « journée entière »
+    dont le titre n'est pas un code connu est un prénom.
+    """
+    try:
+        from .recopie import _day, normalize
+    except ImportError:  # chargé hors du paquet (tests)
+        from recopie import _day, normalize
+
+    par_jour: dict[str, dict] = {}
+    for e in evenements:
+        n = normalize(e)
+        titre = n["summary"]
+        if not titre:
+            continue
+        j = _day(n["start"]).isoformat()
+        d = par_jour.setdefault(j, {"exige": False, "prenom": False})
+        r = regle_pour(titre)
+        if r is not None:
+            d["exige"] = d["exige"] or bool(r.prenom)
+        elif not isinstance(n["start"], datetime):
+            d["prenom"] = True
+    return sorted(j for j, d in par_jour.items() if d["exige"] and not d["prenom"])

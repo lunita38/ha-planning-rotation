@@ -21,6 +21,15 @@ Réservé aux administrateurs. Tous les réglages sur un seul écran, avec une e
 - **Prénoms** : prénoms proposés en un tap lors de la saisie.
 Le panneau lit et écrit les mêmes réglages que « Configurer ».
 
+## Carte de saisie
+Ajoute la carte `custom:rotation-saisie-card` à un tableau de bord (réinitialiser le cache du frontend après une mise à jour). Option `semaines` (3 à 9, 5 par défaut).
+- **Toucher un jour** : feuille du jour avec ses événements (✎ corriger, 🗑 supprimer), le prénom de la personne associée et l'ajout d'un code.
+- **Mode rapide** : toucher un code de la barre, puis les jours à remplir. La **gomme** vide un jour. « Terminer » quitte le mode.
+- **« + »** : autre événement (réunion, annexe…) dans le calendrier choisi.
+- Pastille orange **?** : un code qui exige un prénom n'en a pas encore (la saisie reste possible).
+- Les jours fériés et vacances sont affichés mais jamais modifiés ; on peut y ajouter des codes.
+- Les écritures sont réservées aux administrateurs.
+
 ## Saisie dans les calendriers
 Les services écrivent dans les calendriers (ils doivent accepter l'écriture, par exemple Google Agenda) :
 - `rotation.saisir` (`jour`, `code`, `prenom`, `debut`, `fin`) : ajoute un code sur un jour. Les horaires, s'ils manquent, sont déduits de l'historique du calendrier. Un seul code par jour, sauf codes déclarés « cumulables ». Si la règle exige un prénom et qu'il manque, la réponse l'indique (la garde est quand même enregistrée).
