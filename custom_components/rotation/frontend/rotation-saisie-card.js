@@ -19,23 +19,23 @@ class RotationSaisieCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._start = monday(new Date());
-    this._weeks = 5;
+    this._weeks = 4;
     this._data = null;
     this._active = null; // {type: "code", code} | {type: "gomme"}
     this._sheet = null;
     this._toast = "";
     this._busy = false;
   }
-  setConfig(config) { this._config = config || {}; this._weeks = Math.min(Math.max(+this._config.semaines || 5, 3), 9); }
+  setConfig(config) { this._config = config || {}; this._weeks = Math.min(Math.max(+this._config.semaines || 4, 3), 9); }
   getCardSize() { return 8; }
   static getStubConfig() { return {}; }
   set hass(h) { const first = !this._hass; this._hass = h; if (first) this._load(); }
 
   async _load() {
-    const end = addDays(this._start, this._weeks * 7 - 1);
+    const end = addDays(this._start, this._weeks * 7 - 1 + 8);
     for (let i = 0; i < 8; i++) {
       try {
-        this._data = await this._hass.callWS({ type: "rotation/saisie_data", start: iso(this._start), end: iso(end) });
+        this._data = await this._hass.callWS({ type: "rotation/saisie_data", start: iso(addDays(this._start, -8)), end: iso(end) });
         this._index();
         break;
       } catch (e) {
@@ -62,6 +62,7 @@ class RotationSaisieCard extends HTMLElement {
   }
   _color(summary, kind) {
     const r = this._rule(summary);
+    if (r && r.couleur === "n") return "var(--primary-text-color)";
     if (r && r.couleur) return r.couleur;
     if (r) return FAM[r.famille] || FAM.garde;
     return kind === "ferie" ? "#e53935" : kind === "reunion" ? FAM.autre : kind === "annexe" ? FAM.annexe : "#78909c";
@@ -95,36 +96,177 @@ class RotationSaisieCard extends HTMLElement {
     const today = iso(new Date());
     const mois = addDays(this._start, 14).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
     const pal = this._palette();
+    const act = this._active;
+    const chipHtml = (k) => {
+      const c = this._color(k), neutral = c.startsWith("var(");
+      let fg = "#fff";
+      if (neutral) fg = "var(--card-background-color)";
+      else if (c[0] === "#") { const n = parseInt(c.slice(1), 16); fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff"; }
+      return `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="background:${esc(c)};color:${fg}">${esc(d.regles[k].libelle || k)}</button>`;
+    };
     let h = `<style>${this._css()}</style><ha-card>
-      <div class="head"><button class="ic" data-a="prev">‹</button><div class="ttl">${esc(mois)}<small>${this._weeks} semaines</small></div>
-        <button class="ic" data-a="next">›</button><button class="chip" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
-      <div class="pal">
-        <button class="chip gomme ${this._active && this._active.type === "gomme" ? "on" : ""}" data-a="gomme"><ha-icon icon="mdi:eraser"></ha-icon> Gomme</button>
-        ${pal.map((k) => `<button class="chip ${this._active && this._active.code === k ? "on" : ""}" data-code="${esc(k)}" style="--c:${esc(this._color(k))}"><i></i>${esc(d.regles[k].libelle || k)}</button>`).join("")}
-      </div>
-      ${this._active ? `<div class="mode">${this._active.type === "gomme" ? "Gomme : touche un jour pour le vider" : `Saisie rapide « ${esc(this._active.code)} » : touche les jours`} <button class="chip" data-a="stop">Terminer</button></div>` : ""}
-      <div class="grid"><div class="dow">${JOURS.map((j) => `<span>${j}</span>`).join("")}</div>`;
+      <div class="head"><button class="ic" data-a="prev">‹</button><div class="ttl">${esc(mois)}</div>
+        <button class="ic" data-a="next">›</button><button class="chip sm" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
+      <div class="grid">${this._headHtml(today)}`;
+    this._bands = this._computeBands();
+    const days = [];
+    for (let i = 0; i < this._weeks * 7; i++) days.push(this._info(iso(addDays(this._start, i)), today));
     for (let w = 0; w < this._weeks; w++) {
-      h += `<div class="row">`;
-      for (let i = 0; i < 7; i++) {
-        const dt = addDays(this._start, w * 7 + i), k = iso(dt);
-        const evs = (this._byDay[k] || []).slice().sort((a, b) => (a.start < b.start ? -1 : 1));
-        const fer = evs.filter((e) => e.kind === "ferie");
-        const chips = evs.filter((e) => e.kind !== "ferie" && !this._isPrenom(e));
-        const pre = evs.filter((e) => this._isPrenom(e));
-        h += `<div class="cell ${k === today ? "today" : ""} ${i > 4 ? "we" : ""} ${fer.length ? "fer" : ""} ${dt.getDate() === 1 ? "m1" : ""}" data-day="${k}">
-          <b>${dt.getDate()}${dt.getDate() === 1 ? `<em>${dt.toLocaleDateString("fr-FR", { month: "short" })}</em>` : ""}${this._manque.has(k) ? '<span class="q" title="Prénom manquant">?</span>' : ""}</b>
-          ${chips.slice(0, 3).map((e) => `<span class="ev" style="--c:${esc(this._color(e.summary, e.kind))}">${esc(e.summary)}</span>`).join("")}
-          ${chips.length > 3 ? `<span class="more">+${chips.length - 3}</span>` : ""}
-          ${pre.map((e) => `<span class="pre">${esc(e.summary)}</span>`).join("")}
-          ${fer.slice(0, 1).map((e) => `<span class="fe">${esc(e.summary)}</span>`).join("")}</div>`;
-      }
-      h += `</div>`;
+      h += `<div class="row">${days.slice(w * 7, w * 7 + 7).map((d, i) => this._cellHtml(d, w * 7 + i, days)).join("")}</div>`;
     }
-    h += `</div>${this._toast ? `<div class="toast">${esc(this._toast)}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
+    h += `</div><div class="tools">
+      <button class="gom ${act && act.type === "gomme" ? "on" : ""}" data-a="gomme" title="Vider un jour"><ha-icon icon="mdi:eraser"></ha-icon></button>
+      ${act ? `<button class="stopb" data-a="stop">✕ Terminer</button>` : '<span class="tip">Gomme ou code, puis touche les jours</span>'}
+    </div><div class="pal2">${pal.map(chipHtml).join("")}</div>${this._toast ? `<div class="toast">${esc(this._toast)}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
     h += this._sheetHtml() + `</ha-card>`;
     root.innerHTML = h;
     this._bind();
+  }
+
+  _headHtml(today) {
+    const col = today >= iso(this._start) && today <= iso(addDays(this._start, this._weeks * 7 - 1)) ? (parse(today).getDay() + 6) % 7 : -1;
+    return `<div class="dow">${JOURS.map((l, i) => i === col
+      ? `<div><span class="tdy">${l}</span></div>`
+      : `<div class="${i >= 5 ? "wk" : ""}">${l}</div>`).join("")}</div>`;
+  }
+  _isCode(e) {
+    return !!this._rule(e.summary) || /^[\[\{\(]/.test(e.summary || "") || (!e.all_day && new Date(e.end) - new Date(e.start) > 3600000);
+  }
+  _pal(e) {
+    const r = this._rule(e.summary), c = r && r.couleur;
+    if (c === "n") return { neutral: true };
+    if (c && c[0] === "#") return { hex: c };
+    if (/^\[/.test(e.summary || "")) return { hex: "#D81B60" };
+    return { hex: "#9E9E9E" };
+  }
+  _computeBands() {
+    const keys = [];
+    for (let i = -8; i < this._weeks * 7 + 8; i++) keys.push(iso(addDays(this._start, i)));
+    const gar = (k) => (this._byDay[k] || []).filter((e) => e.kind === "garde");
+    const role = (e) => { const r = this._rule(e.summary); return r ? r.role : ""; };
+    const hasCode = (k) => gar(k).some((e) => this._isCode(e));
+    const fer = (k) => (this._byDay[k] || []).some((e) => e.kind === "ferie");
+    const wk = (k) => (parse(k).getDay() + 6) % 7 >= 5;
+    const atRaw = {}, caRaw = {}, at = {}, band = {};
+    keys.forEach((k) => {
+      atRaw[k] = gar(k).some((e) => this._isCode(e) && (role(e) === "arret" || /^\{/.test(e.summary)));
+      caRaw[k] = (this._byDay[k] || []).some((e) => role(e) === "conge");
+    });
+    keys.forEach((k, i) => {
+      at[k] = atRaw[k];
+      if (!at[k] && wk(k) && !hasCode(k)) {
+        let j = i - 1; while (j >= 0 && wk(keys[j]) && !hasCode(keys[j])) j--;
+        let j2 = i + 1; while (j2 < keys.length && wk(keys[j2]) && !hasCode(keys[j2])) j2++;
+        if (j >= 0 && j2 < keys.length && atRaw[keys[j]] && atRaw[keys[j2]]) at[k] = true;
+      }
+    });
+    keys.forEach((k) => { band[k] = !!caRaw[k] && !fer(k) && !at[k]; });
+    const isRc = (k) => gar(k).some((e) => role(e) === "accole");
+    const emptyWk = (k) => wk(k) && !hasCode(k) && !fer(k);
+    const nb = (i, dir) => {
+      let j = i + dir;
+      while (j >= 0 && j < keys.length && emptyWk(keys[j]) && !band[keys[j]]) j += dir;
+      return j >= 0 && j < keys.length && !!band[keys[j]];
+    };
+    for (let it = 0; it < 14; it++) {
+      let changed = false;
+      keys.forEach((k, i) => {
+        if (band[k] || fer(k) || at[k]) return;
+        if (isRc(k) && (nb(i, -1) || nb(i, 1))) { band[k] = true; changed = true; }
+        else if (emptyWk(k) && nb(i, -1) && nb(i, 1)) { band[k] = true; changed = true; }
+      });
+      if (!changed) break;
+    }
+    const out = {};
+    keys.forEach((k) => { out[k] = at[k] ? "at" : (band[k] ? "ca" : ""); });
+    return out;
+  }
+  _hm(e) { return e.all_day ? "" : `${hm(e.start)}–${hm(e.end)}`; }
+  _info(k, today) {
+    const evs = (this._byDay[k] || []).slice().sort((a, b) => (a.start < b.start ? -1 : 1));
+    const gar = evs.filter((e) => e.kind === "garde");
+    const codes = gar.filter((e) => this._isCode(e));
+    const ann = evs.filter((e) => e.kind === "annexe" && this._rule(e.summary));
+    const up = (e) => norm(e.summary);
+    const cme = codes.find((e) => up(e) === "CME");
+    let main = codes.find((e) => up(e) !== "CME" && !/^\{/.test(e.summary)) || codes.find((e) => up(e) !== "CME") || codes[0];
+    let sub = "";
+    if (!main && ann.length) { main = ann[0]; sub = ann.slice(0, 2).map((e) => this._hm(e)).join(" / "); }
+    const rule = main && this._rule(main.summary);
+    const nonCodes = gar.filter((e) => !this._isCode(e));
+    const isName = (e) => e.summary.length <= 18 && e.summary.split(/[\s\/]+/).filter(Boolean).length <= 2 && !/\d/.test(e.summary);
+    const names = rule && rule.prenom ? nonCodes.filter((e) => isName(e)) : [];
+    const otherDescs = nonCodes.filter((e) => !names.includes(e));
+    const needs = !!(rule && rule.prenom);
+    const mate = names.map((e) => e.summary).join(" / ");
+    if (main && !sub) {
+      if (up(main) === "CME") sub = this._hm(main);
+      else if (evs.some((e) => e.kind === "reunion") && rule && rule.famille === "autre") sub = evs.filter((e) => e.kind === "reunion").slice(0, 2).map((e) => this._hm(e)).join(" / ");
+    }
+    if (main && !sub && otherDescs.length && up(main) !== "CME") sub = otherDescs[0].summary;
+    const hasCme = !!cme && !!main && up(main) !== "CME";
+    if (hasCme) sub = (sub ? sub + " · " : "") + "CME " + this._hm(cme);
+    const band = (this._bands && this._bands[k]) || "";
+    const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
+    const dt = parse(k);
+    return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
+      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
+      extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
+  }
+  _cellHtml(d, idx, days) {
+    const col = idx % 7, GOLD = "#F2C230", WE = "#3FA0F2";
+    const sh = [];
+    if (d.today) { sh.push("inset 0 0 0 3px var(--primary-color)"); sh.push("inset 0 0 0 5px var(--card-background-color)"); }
+    if (d.ferie) sh.push(`inset 0 0 0 ${d.today ? 7 : 2}px ${GOLD}`);
+    const base = `box-shadow:${sh.join(",") || "none"};`;
+    const num = (mode) => d.ferie ? `<span class="np" style="background:${GOLD};color:#14171c">★ ${d.num}</span>`
+      : d.today ? `<span class="np" style="background:var(--primary-color);color:#fff">${d.num}</span>`
+      : d.we ? `<span class="np" style="background:${mode === "solid" ? "rgba(0,0,0,.34)" : WE};color:#fff">${d.num}</span>`
+      : `<span class="nn">${d.num}</span>`;
+    const mois = d.num === 1 ? `<span class="mo">${["janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc"][d.mon]}</span>` : "";
+    const head = (mode, right) => `<div class="hd">${num(mode)}${right || mois}</div>`;
+    const auj = '<div class="auj">AUJ.</div>';
+    const sub = (t) => t ? `<div class="sb">${esc(t)}</div>` : (d.today ? auj : '<div style="min-height:11px"></div>');
+    const op = d.past ? 0.62 : 1;
+    const q = d.missing ? '<span class="qq" title="Prénom manquant">?</span>' : "";
+    const wrap = (inner, style) => `<div class="cell" data-day="${d.key}" style="${base}${style};opacity:${op}">${inner}</div>`;
+    if (d.band) {
+      const same = (j) => days[j] && days[j].band === d.band;
+      const prev = col > 0 && same(idx - 1), next = col < 6 && same(idx + 1);
+      let s0 = idx; while (s0 % 7 > 0 && same(s0 - 1)) s0--;
+      let e0 = idx; while (e0 % 7 < 6 && same(e0 + 1)) e0++;
+      const show = idx === s0 + Math.floor((e0 - s0) / 2), isAt = d.band === "at";
+      const w = isAt ? 1.5 : 2, r1 = prev ? 0 : 12, r2 = next ? 0 : 12, CAC = "#D81B60";
+      const st = `border-style:solid;border-width:${w}px ${next ? 0 : w}px ${w}px ${prev ? 0 : w}px;margin:0 ${next ? -2 : 0}px 0 ${prev ? -2 : 0}px;border-radius:${r1}px ${r2}px ${r2}px ${r1}px;`
+        + (isAt ? "border-color:color-mix(in srgb,var(--primary-text-color) 60%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--primary-text-color) 22%,transparent) 0 6px,transparent 6px 12px);"
+          : `border-color:${CAC};background:color-mix(in srgb,${CAC} 22%,transparent);color:color-mix(in srgb,${CAC} 85%,var(--primary-text-color));`);
+      const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(days.slice(s0, e0 + 1).map((x) => x.atName).find((t) => t && t !== "{AT}") || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>CA</div>`) : "<div></div>";
+      return wrap(`${head("plain")}${lab}${d.today ? auj : '<div style="min-height:11px"></div>'}`, st);
+    }
+    if (!d.main) {
+      let bg = "color-mix(in srgb,var(--primary-text-color) 4%,transparent)", bd = "1.5px solid color-mix(in srgb,var(--primary-text-color) 30%,transparent)";
+      if (d.ferie) { bg = `color-mix(in srgb,${GOLD} 20%,transparent)`; bd = `2px solid color-mix(in srgb,${GOLD} 75%,transparent)`; }
+      else if (d.we) { bg = `color-mix(in srgb,${WE} 14%,transparent)`; bd = `1.5px solid color-mix(in srgb,${WE} 55%,transparent)`; }
+      const lab = `<div class="rest"><span>${d.ferie ? "férié" : "repos"}</span>${d.ferie ? `<small>${esc(d.ferie)}</small>` : ""}${d.today ? auj : ""}</div>`;
+      return wrap(`${head("plain", q)}${lab}`, `border-radius:12px;background:${bg};border:${bd}`);
+    }
+    const g = d.main, p = this._pal(g);
+    const r = d.rule || {};
+    const rest = /^\[/.test(g.summary) || r.famille === "repos" || r.famille === "annexe";
+    let bg, fg, bd;
+    if (rest) { const c = p.neutral ? "var(--primary-text-color)" : p.hex; bg = `color-mix(in srgb,${c} 8%,transparent)`; fg = `color-mix(in srgb,${c} 85%,var(--primary-text-color))`; bd = `2px solid ${c}`; }
+    else if (p.neutral) { bg = "var(--primary-text-color)"; fg = "var(--card-background-color)"; bd = "2px solid transparent"; }
+    else { const n = parseInt(p.hex.slice(1), 16), lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); bg = p.hex; fg = lum > 150 ? "#14171c" : "#fff"; bd = `2px solid color-mix(in srgb,${p.hex} 70%,#000)`; }
+    const prov = /^\(/.test(g.summary);
+    if (prov) bd = bd.replace("solid", "dashed");
+    const t = (r.libelle || g.summary), fs = t.length <= 3 ? 15 : t.length <= 5 ? 12.5 : t.length <= 8 ? 10.5 : 9;
+    const cme = d.hasCme ? '<span class="cme">CME</span>' : "";
+    let low;
+    if (d.needs && d.mate) low = `<div class="mate"><ha-icon icon="mdi:account-multiple"></ha-icon>${esc(d.mate)}</div>`;
+    else if (d.needs) low = '<div class="mate miss" title="Prénom manquant"><ha-icon icon="mdi:account-question"></ha-icon>?</div>';
+    else low = sub(d.sub);
+    return wrap(`${head(rest ? "plain" : "solid", cme)}<div class="big" style="font-size:${fs}px;${prov ? "font-style:italic" : ""}">${esc(t)}</div>${low}`,
+      `border-radius:12px;background:${bg};color:${fg};border:${bd}`);
   }
 
   _sheetHtml() {
@@ -206,7 +348,7 @@ class RotationSaisieCard extends HTMLElement {
   _css() {
     return `:host{display:block}
     ha-card{display:block;padding:8px 6px 10px;position:relative;overflow:hidden}.pad{padding:16px}
-    .head{display:flex;align-items:center;gap:6px;padding:2px 4px 6px}.ttl{flex:1;font-weight:600;text-transform:capitalize;line-height:1.1}.ttl small{display:block;font-weight:400;opacity:.6;font-size:11px;text-transform:none}
+    .head{display:flex;align-items:center;gap:6px;padding:2px 4px 6px}.ttl{flex:1;font-weight:600;text-transform:capitalize;line-height:1.1}
     button{font:inherit;color:inherit;cursor:pointer}
     .ic{background:none;border:0;font-size:22px;padding:2px 8px;line-height:1}
     .plus{width:36px;height:36px;border-radius:50%;border:0;background:var(--primary-color);color:#fff;font-size:22px;line-height:1}
@@ -217,15 +359,28 @@ class RotationSaisieCard extends HTMLElement {
     .pal{display:flex;gap:6px;overflow-x:auto;padding:4px;scrollbar-width:thin}.pal.wrap{flex-wrap:wrap;overflow:visible}
     .pal input{border:1px solid var(--divider-color);border-radius:16px;padding:5px 10px;background:var(--card-background-color);color:inherit;width:120px}
     .mode{margin:2px 4px 6px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--primary-color) 16%,transparent);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-    .grid{padding:0 2px}.dow,.row{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.dow{font-size:11px;opacity:.6;text-align:center;padding-bottom:2px}.row{margin-bottom:3px}
-    .cell{min-height:66px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent);padding:3px 3px 4px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
-    .cell.we{background:color-mix(in srgb,#3fa0f2 10%,transparent)}.cell.fer{background:color-mix(in srgb,#e53935 10%,transparent)}
-    .cell.today{outline:2px solid var(--primary-color)}
-    .cell b{font-size:12px;display:flex;align-items:center;gap:3px}.cell b em{font-style:normal;font-weight:400;opacity:.6;font-size:10px}
-    .q{margin-left:auto;background:#fb8c00;color:#fff;border-radius:50%;width:15px;height:15px;font-size:10px;display:inline-flex;align-items:center;justify-content:center}
-    .ev{display:block;background:color-mix(in srgb,var(--c) 30%,transparent);border-left:3px solid var(--c);border-radius:4px;font-size:10px;line-height:1.25;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .ev.big{display:inline-block;font-size:13px;padding:2px 6px;max-width:100%}
-    .more,.pre,.fe{font-size:9.5px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pre{font-style:italic}.fe{color:#e53935;opacity:1}
+    .grid{padding:0 2px}.dow,.row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.dow{padding-bottom:4px}.dow>div{text-align:center;font-size:10.5px;font-weight:700;line-height:16px;color:var(--secondary-text-color)}.dow .wk{color:#3FA0F2;font-weight:800}
+    .tdy{display:inline-block;min-width:16px;padding:0 5px;border-radius:9px;background:var(--primary-color);color:#fff;font-size:10.5px;font-weight:800;line-height:16px}.row{margin-bottom:4px}
+    .cell{position:relative;box-sizing:border-box;min-width:0;height:74px;overflow:hidden;padding:6px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;white-space:normal;cursor:pointer}
+    .hd{align-self:stretch;display:flex;justify-content:space-between;align-items:flex-start;gap:2px}
+    .np{padding:0 5px;border-radius:8px;font-size:9.5px;font-weight:800;line-height:14px;white-space:nowrap}.nn{font-size:9.5px;font-weight:700;line-height:14px;opacity:.85}.mo{font-size:7.5px;font-weight:800;line-height:14px;opacity:.85}
+    .auj{padding:0 4px;border-radius:5px;background:var(--primary-color);color:#fff;font-size:7.5px;font-weight:800;line-height:11px;letter-spacing:.3px}
+    .big{font-weight:800;line-height:1.05;text-align:center;overflow-wrap:anywhere}
+    .sb{max-width:100%;font-size:8px;line-height:1.1;text-align:center;opacity:.92;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .rest{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%}.rest span{font-size:10px;font-weight:700;line-height:1.1;color:var(--secondary-text-color)}.rest small{font-size:8px;line-height:1.1;text-align:center;color:var(--secondary-text-color);overflow-wrap:anywhere}
+    .cme{padding:0 3px;border-radius:5px;background:rgba(0,0,0,.28);color:#fff;font-size:8px;font-weight:800}
+    .mate{max-width:100%;box-sizing:border-box;display:inline-flex;align-items:center;gap:2px;padding:0 4px;border-radius:7px;background:color-mix(in srgb,currentColor 22%,transparent);font-size:9.5px;font-weight:700;line-height:13px;white-space:nowrap;overflow:hidden}.mate ha-icon{--mdc-icon-size:11px}
+    .mate.miss{background:#fb8c00;color:#fff}
+    .qq{margin-left:auto;background:#fb8c00;color:#fff;border-radius:50%;width:15px;height:15px;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+    .ev{display:block;background:color-mix(in srgb,var(--c) 30%,transparent);border-left:3px solid var(--c);border-radius:4px;font-size:10px;line-height:1.25;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ev.big{display:inline-block;font-size:13px;padding:2px 6px;max-width:100%}
+    .chip.sm{padding:3px 9px;font-size:12px}.head{padding:0 2px 4px}.ic{font-size:20px;padding:0 8px}.plus{width:30px;height:30px;font-size:19px}
+    .tools{display:flex;align-items:center;gap:8px;padding:6px 4px 2px}
+    .gom{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--divider-color);background:color-mix(in srgb,var(--primary-text-color) 8%,var(--card-background-color));color:var(--primary-text-color);padding:0;flex:none}
+    .gom ha-icon{--mdc-icon-size:21px}.gom.on{background:var(--primary-text-color);color:var(--card-background-color);box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color)}
+    .stopb{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:700}.tip{font-size:11.5px;opacity:.6}
+    .pal2{display:flex;flex-wrap:wrap;gap:5px;padding:4px 4px 2px}
+    .sol{border:0;border-radius:13px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
+    .sol.on{box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color);transform:scale(1.04)}
     .toast{margin:6px 4px 0;padding:6px 10px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
     .busy{position:absolute;inset:0;background:color-mix(in srgb,var(--card-background-color) 60%,transparent);display:flex;align-items:center;justify-content:center;font-weight:600}
     .back{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:2}

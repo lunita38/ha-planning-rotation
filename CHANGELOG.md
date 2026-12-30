@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0-beta9
+
+- **Carte de saisie** : la grille reprend exactement le rendu de la grille du planning (cases de 74 px, code plein ou encadré selon la règle, repères aujourd'hui / férié / week-end, bandes de congé et d'arrêt, prénom sous le code, mention « ? » orange si le prénom manque). Les bandes de congé et d'arrêt suivent les mêmes règles que la grille : repos collés aux congés et week-ends entre deux jours de congé inclus, bande continue sur la semaine.
+- Carte de saisie, disposition compacte : 4 semaines par défaut (option `semaines`), raccourcis de saisie sous la grille, pastilles de couleur unie qui passent à la ligne, gomme distincte (bouton rond avec une gomme), le tout visible sans défiler sur un téléphone.
+
 ## 1.3.0-beta8
 
 - **Carte de saisie** `custom:rotation-saisie-card` (chargée automatiquement par l'intégration) : grille des semaines cliquable. Un appui sur un jour ouvre une feuille avec ses événements (correction, suppression), le prénom et l'ajout d'un code. Mode rapide : choisir un code puis toucher des jours ; la gomme vide un jour. Bouton « + » pour un autre événement (calendrier au choix). Repère orange « ? » quand un code qui exige un prénom n'en a pas.
