@@ -274,7 +274,7 @@ class RotationSaisieCard extends HTMLElement {
     let low;
     if (d.needs && d.mate) low = `<div class="mate"><ha-icon icon="mdi:account-multiple"></ha-icon>${esc(d.mate)}</div>`;
     else if (d.needs) low = '<div class="mate miss" title="Prénom manquant"><ha-icon icon="mdi:account-question"></ha-icon>?</div>';
-    else low = d.others.length ? this._chips(d) : sub(d.sub);
+    else low = d.sub || !d.others.length ? sub(d.sub) : this._chips(d);
     return wrap(`${head(rest ? "plain" : "solid", cme)}<div class="big" style="font-size:${fs}px;${prov ? "font-style:italic" : ""}">${esc(t)}</div>${low}`,
       `border-radius:12px;background:${bg};color:${fg};border:${bd}`);
   }
