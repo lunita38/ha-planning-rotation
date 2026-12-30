@@ -241,6 +241,56 @@
           "description": "Off: report only."
         }
       }
+    },
+    "saisir": {
+      "name": "Enter a shift",
+      "description": "Adds a code on a day.",
+      "fields": {
+        "jour": {
+          "name": "Day",
+          "description": "Day."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Rule code."
+        },
+        "prenom": {
+          "name": "First name",
+          "description": "Colleague first name."
+        },
+        "debut": {
+          "name": "Start",
+          "description": "Optional."
+        },
+        "fin": {
+          "name": "End",
+          "description": "Optional."
+        }
+      }
+    },
+    "vider_jour": {
+      "name": "Clear a day",
+      "description": "Deletes all events of the day.",
+      "fields": {
+        "jour": {
+          "name": "Day",
+          "description": "Day."
+        }
+      }
+    },
+    "definir_prenom": {
+      "name": "Set colleague name",
+      "description": "Replaces the name of the day.",
+      "fields": {
+        "jour": {
+          "name": "Day",
+          "description": "Day."
+        },
+        "prenom": {
+          "name": "First name",
+          "description": "Name."
+        }
+      }
     }
   }
 }

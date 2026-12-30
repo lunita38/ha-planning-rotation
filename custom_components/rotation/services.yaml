@@ -41,3 +41,30 @@ deplacer_codes:
     ecrire:
       default: false
       selector: {boolean: {}}
+saisir:
+  fields:
+    jour:
+      required: true
+      selector: {date: {}}
+    code:
+      required: true
+      selector: {text: {}}
+    prenom:
+      selector: {text: {}}
+    debut:
+      selector: {time: {}}
+    fin:
+      selector: {time: {}}
+vider_jour:
+  fields:
+    jour:
+      required: true
+      selector: {date: {}}
+definir_prenom:
+  fields:
+    jour:
+      required: true
+      selector: {date: {}}
+    prenom:
+      required: true
+      selector: {text: {}}

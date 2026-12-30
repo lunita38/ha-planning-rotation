@@ -241,6 +241,56 @@
           "description": "Désactivé : rapport seulement."
         }
       }
+    },
+    "saisir": {
+      "name": "Saisir une garde",
+      "description": "Ajoute un code sur un jour (un code par jour sauf cumulables ; horaires déduits du calendrier si absents ; prénom optionnel).",
+      "fields": {
+        "jour": {
+          "name": "Jour",
+          "description": "Jour concerné."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Code de la règle (ex. SDN 20h)."
+        },
+        "prenom": {
+          "name": "Prénom",
+          "description": "Prénom de la collègue (créé si absent ce jour)."
+        },
+        "debut": {
+          "name": "Début",
+          "description": "Facultatif : sinon déduit."
+        },
+        "fin": {
+          "name": "Fin",
+          "description": "Facultatif : sinon déduit."
+        }
+      }
+    },
+    "vider_jour": {
+      "name": "Vider un jour",
+      "description": "Gomme : supprime tous les événements du jour dans les calendriers de gardes.",
+      "fields": {
+        "jour": {
+          "name": "Jour",
+          "description": "Jour à vider."
+        }
+      }
+    },
+    "definir_prenom": {
+      "name": "Définir le prénom de la collègue",
+      "description": "Remplace le prénom du jour (vide = l'enlever).",
+      "fields": {
+        "jour": {
+          "name": "Jour",
+          "description": "Jour concerné."
+        },
+        "prenom": {
+          "name": "Prénom",
+          "description": "Prénom."
+        }
+      }
     }
   }
 }
