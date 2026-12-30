@@ -15,7 +15,7 @@ Intégration Home Assistant qui calcule les heures d'un planning de gardes à pa
 
 ## Panneau Rotation (menu latéral)
 Réservé aux administrateurs. Tous les réglages sur un seul écran, avec une explication sous chaque champ :
-- **Règles** : liste par groupe, avec couleur et pastilles ; un tap ouvre la fiche de la règle (feuille du bas), « + » en ajoute une. « Sauvegarder les règles » affiche et télécharge tous les réglages.
+- **Règles** : liste par groupe, avec couleur et pastilles ; un tap ouvre la fiche de la règle (feuille du bas), « + » en ajoute une. « Sauvegarder les règles » affiche et télécharge tous les réglages ; « Restaurer une sauvegarde » les recharge après confirmation.
 - **Calendriers** : calendriers lus, par rôle (gardes, réunions, annexes, jours fériés). Le premier calendrier de gardes reçoit la saisie par défaut.
 - **Seuils** : alerte sur 7 jours, semaine chargée, heures théoriques, plage de nuit.
 - **Prénoms** : prénoms proposés en un tap lors de la saisie.

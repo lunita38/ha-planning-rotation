@@ -70,7 +70,7 @@ class RotationPanel extends HTMLElement {
     const tabs = [["regles", "Règles"], ["calendriers", "Calendriers"], ["seuils", "Seuils"], ["prenoms", "Prénoms"]];
     let body = "";
     if (!c) body = `<p class="sub">${esc(this._msg || "Chargement…")}</p>`;
-    else if (this._tab === "regles") body = this._rules() + `<div class="btn2" data-backup>💾 Sauvegarder les règles</div>`;
+    else if (this._tab === "regles") body = this._rules() + `<div class="btn2" data-backup>💾 Sauvegarder les règles</div><div class="btn2" data-restore>📥 Restaurer une sauvegarde</div>`;
     else if (this._tab === "calendriers") body = this._cals();
     else if (this._tab === "seuils") body = this._seuils();
     else body = this._prenoms();
@@ -110,7 +110,7 @@ class RotationPanel extends HTMLElement {
     <div class="wrap"><div class="ban">${this._narrow ? '<button class="menu" data-menu aria-label="Menu de Home Assistant"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2z"/></svg></button>' : ""}<div class="bt">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div></div>
     <div class="tabs">${tabs.map(([k, l]) => `<span class="tab ${this._tab === k ? "on" : ""}" data-tab="${k}">${l}</span>`).join("")}</div>
     <div class="help">${AIDE[this._tab]}</div>${this._msg ? `<div class="msg">${esc(this._msg)}</div>` : ""}${body}</div>
-    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._backup ? this._backupSheet() : ""}`;
+    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._backup ? this._backupSheet() : ""}${this._restore ? this._restoreSheet() : ""}`;
     this._bind();
   }
 
@@ -171,10 +171,38 @@ class RotationPanel extends HTMLElement {
       <div class="btn" data-copy>Copier</div><div class="btn2" data-dl>Télécharger le fichier</div><div class="btn2" data-close-backup>Fermer</div></div>`;
   }
 
+  _restoreSheet() {
+    const r = this._restore, p = r.parsed;
+    return `<div class="dim" data-close-restore></div><div class="sheet"><h3>Restaurer une sauvegarde</h3>
+      ${p ? `<div class="warnbox">Cette sauvegarde contient <b>${Object.keys(p.regles || {}).length} règles</b>${p.prenoms ? `, ${p.prenoms.length} prénoms` : ""}${p.calendriers ? ", les calendriers" : ""}${p.reglages ? " et les seuils" : ""}. Elle <b>remplace</b> tes réglages actuels.</div>
+        <div class="btn red" data-restore-ok>Oui, tout remplacer</div>`
+      : `<div class="sub">Colle ici le texte copié avec « Sauvegarder les règles ».</div>
+        <textarea id="rs" style="width:100%;height:160px;margin:8px 0;box-sizing:border-box;font:11px monospace;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:10px;padding:8px"></textarea>
+        ${r.err ? `<div class="warnbox">${esc(r.err)}</div>` : ""}<div class="btn" data-restore-check>Vérifier</div>`}
+      <div class="btn2" data-close-restore>Annuler</div></div>`;
+  }
+
   _bind() {
     const $ = (s) => this.shadowRoot.querySelectorAll(s), on = (s, f) => $(s).forEach((e) => e.addEventListener("click", () => f(e)));
     on("[data-backup]", () => { this._backup = true; this._render(); });
     on("[data-close-backup]", () => { this._backup = false; this._render(); });
+    on("[data-restore]", () => { this._restore = {}; this._render(); });
+    on("[data-close-restore]", () => { this._restore = null; this._render(); });
+    on("[data-restore-check]", () => {
+      try {
+        const p = JSON.parse(this.shadowRoot.getElementById("rs").value);
+        if (!p || typeof p.regles !== "object" || Array.isArray(p.regles) || !Object.keys(p.regles).length) throw new Error("Aucune règle trouvée dans ce texte.");
+        const bad = Object.entries(p.regles).find(([k, v]) => !v || typeof v !== "object" || !v.mode);
+        if (bad) throw new Error("La règle « " + bad[0] + " » est incomplète.");
+        this._restore = { parsed: p };
+      } catch (e) { this._restore = { err: "Texte illisible : " + (e.message || e) }; }
+      this._render();
+    });
+    on("[data-restore-ok]", () => {
+      const p = this._restore.parsed, d = { regles: p.regles };
+      ["reglages", "calendriers", "prenoms", "couleurs_cal"].forEach((k) => { if (p[k]) d[k] = p[k]; });
+      this._restore = null; this._save(d, "Sauvegarde restaurée.");
+    });
     on("[data-copy]", async () => {
       const t = this.shadowRoot.getElementById("bk");
       try { await navigator.clipboard.writeText(t.value); this._msg = "Copié."; }
