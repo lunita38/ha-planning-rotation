@@ -1,6 +1,6 @@
 # Changelog
 
-## À venir
+## 1.3.0-beta7
 
 - **Panneau Rotation** dans le menu latéral (administrateurs) : toutes les règles sur un écran (liste par groupe, fiche en feuille du bas avec aide sous chaque champ), calendriers par rôle, seuils et prénoms des collègues. Lit et écrit les mêmes réglages que « Configurer ». Commandes `rotation/config_get` et `rotation/config_set`.
 
