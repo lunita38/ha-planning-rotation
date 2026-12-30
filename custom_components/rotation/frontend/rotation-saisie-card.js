@@ -75,9 +75,42 @@ class RotationSaisieCard extends HTMLElement {
       .sort((a, b) => ((r[a].groupe || "~") + a).localeCompare((r[b].groupe || "~") + b, "fr"));
   }
 
+  _ek(e) { return [e.cal, e.summary, e.start, e.end, e.all_day].join("|"); }
+
+  // « Annuler » : on compare les événements avant et après l'action et on fait l'inverse
+  _prepareUndo(avant) {
+    if (!avant || !this._data) return;
+    const k0 = new Set(avant.map((e) => this._ek(e))), k1 = new Set(this._data.events.map((e) => this._ek(e)));
+    const del = this._data.events.filter((e) => !k0.has(this._ek(e)) && e.editable);
+    const add = avant.filter((e) => !k1.has(this._ek(e)) && e.editable);
+    clearTimeout(this._undoT);
+    this._undo = del.length || add.length ? { del, add } : null;
+    if (this._undo) this._undoT = setTimeout(() => { this._undo = null; this._render(); }, 12000);
+  }
+
+  async _undoRun() {
+    const u = this._undo; if (!u) return;
+    this._undo = null; clearTimeout(this._undoT); this._busy = true; this._render();
+    try {
+      for (const e of u.del) await this._hass.callWS({ type: "rotation/saisie_action", action: "supprimer", calendrier: e.cal, uid: e.uid, recurrence_id: e.rid, copies: e.copies });
+      for (const e of u.add) {
+        const m = { type: "rotation/saisie_action", action: "ajouter", calendrier: e.cal, summary: e.summary, jour: e.jour, journee_entiere: !!e.all_day, lieu: e.location || "" };
+        if (e.all_day) { const f = iso(addDays(parse(String(e.end).slice(0, 10)), -1)); if (f > e.jour) m.jour_fin = f; }
+        else { m.debut = hm(e.start); m.fin = hm(e.end); }
+        if (this._isPrenom(e)) m.description = e.summary;
+        await this._hass.callWS(m);
+      }
+      this._toast = "Action annulée";
+    } catch (err) { this._toast = "⚠ Annulation impossible : " + (err.message || JSON.stringify(err)); }
+    this._busy = false;
+    await this._load();
+  }
+
   async _act(msg, okMsg) {
     this._busy = true; this._render();
-    try { await this._hass.callWS({ type: "rotation/saisie_action", ...msg }); this._toast = okMsg || ""; }
+    const avant = this._data ? this._data.events.map((e) => ({ ...e })) : null;
+    let reussi = false;
+    try { await this._hass.callWS({ type: "rotation/saisie_action", ...msg }); this._toast = okMsg || ""; reussi = true; }
     catch (e) {
       const m = e.message || JSON.stringify(e);
       // jour déjà occupé : proposer le remplacement plutôt que de laisser croire à un refus
@@ -87,6 +120,7 @@ class RotationSaisieCard extends HTMLElement {
     }
     this._busy = false;
     await this._load();
+    if (reussi) { this._prepareUndo(avant); this._render(); }
   }
 
   _tapDay(jour) {
@@ -124,7 +158,7 @@ class RotationSaisieCard extends HTMLElement {
     h += `</div><div class="tools">
       <button class="gom ${act && act.type === "gomme" ? "on" : ""}" data-a="gomme" title="Vider un jour"><ha-icon icon="mdi:eraser"></ha-icon></button>
       ${act ? `<button class="stopb" data-a="stop">✕ Terminer</button>` : '<span class="tip">Gomme ou code, puis touche les jours</span>'}
-    </div><div class="pal2">${pal.map(chipHtml).join("")}</div>${this._toast ? `<div class="toast">${esc(this._toast)}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
+    </div><div class="pal2">${pal.map(chipHtml).join("")}</div>${this._toast ? `<div class="toast">${esc(this._toast)}${this._undo ? ' <button class="chip sm" data-a="undo">↶ Annuler</button>' : ""}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
     h += this._sheetHtml() + `</ha-card>`;
     root.innerHTML = h;
     this._bind();
@@ -360,6 +394,7 @@ class RotationSaisieCard extends HTMLElement {
     const nav = (n) => { this._start = addDays(this._start, n * 7); this._data = null; this._render(); this._load(); };
     on("[data-day]", (el) => this._tapDay(el.dataset.day));
     on("[data-code]", (el) => { const c = el.dataset.code; this._active = this._active && this._active.code === c ? null : { type: "code", code: c }; this._render(); });
+    on('[data-a="undo"]', () => this._undoRun());
     on('[data-a="gomme"]', () => { this._active = this._active && this._active.type === "gomme" ? null : { type: "gomme" }; this._render(); });
     on('[data-a="stop"]', () => { this._active = null; this._render(); });
     on('[data-a="prev"]', () => nav(-(this._weeks - 1)));

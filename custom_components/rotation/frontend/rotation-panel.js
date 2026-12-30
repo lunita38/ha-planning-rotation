@@ -70,7 +70,7 @@ class RotationPanel extends HTMLElement {
     const tabs = [["regles", "Règles"], ["calendriers", "Calendriers"], ["seuils", "Seuils"], ["prenoms", "Prénoms"]];
     let body = "";
     if (!c) body = `<p class="sub">${esc(this._msg || "Chargement…")}</p>`;
-    else if (this._tab === "regles") body = this._rules();
+    else if (this._tab === "regles") body = this._rules() + `<div class="btn2" data-backup>💾 Sauvegarder les règles</div>`;
     else if (this._tab === "calendriers") body = this._cals();
     else if (this._tab === "seuils") body = this._seuils();
     else body = this._prenoms();
@@ -110,7 +110,7 @@ class RotationPanel extends HTMLElement {
     <div class="wrap"><div class="ban">${this._narrow ? '<button class="menu" data-menu aria-label="Menu de Home Assistant"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2z"/></svg></button>' : ""}<div class="bt">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div></div>
     <div class="tabs">${tabs.map(([k, l]) => `<span class="tab ${this._tab === k ? "on" : ""}" data-tab="${k}">${l}</span>`).join("")}</div>
     <div class="help">${AIDE[this._tab]}</div>${this._msg ? `<div class="msg">${esc(this._msg)}</div>` : ""}${body}</div>
-    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}`;
+    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._backup ? this._backupSheet() : ""}`;
     this._bind();
   }
 
@@ -159,8 +159,32 @@ class RotationPanel extends HTMLElement {
       <div class="btn" data-ok>Enregistrer</div>${isNew ? "" : this._confirmDel ? `<div class="warnbox">Supprimer définitivement la règle « ${esc(code)} » ? Les événements déjà écrits dans ton agenda ne sont pas touchés, mais ils ne seront plus comptés.</div><div class="btn red" data-del-ok>Oui, supprimer la règle</div>` : '<div class="btn2 red" data-del>Supprimer cette règle</div>'}<div class="btn2" data-close>Annuler</div></div>`;
   }
 
+  _backupJson() {
+    const c = this._cfg;
+    return JSON.stringify({ sauvegarde_rotation: new Date().toISOString().slice(0, 10), regles: c.regles, reglages: c.reglages, calendriers: c.calendriers, prenoms: c.prenoms, couleurs_cal: c.couleurs_cal }, null, 2);
+  }
+
+  _backupSheet() {
+    return `<div class="dim" data-close-backup></div><div class="sheet"><h3>Sauvegarde des règles</h3>
+      <div class="sub">Copie ce texte dans une note, ou télécharge-le : il contient toutes tes règles, seuils, calendriers et prénoms.</div>
+      <textarea id="bk" readonly style="width:100%;height:180px;margin:8px 0;box-sizing:border-box;font:11px monospace;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:10px;padding:8px">${esc(this._backupJson())}</textarea>
+      <div class="btn" data-copy>Copier</div><div class="btn2" data-dl>Télécharger le fichier</div><div class="btn2" data-close-backup>Fermer</div></div>`;
+  }
+
   _bind() {
     const $ = (s) => this.shadowRoot.querySelectorAll(s), on = (s, f) => $(s).forEach((e) => e.addEventListener("click", () => f(e)));
+    on("[data-backup]", () => { this._backup = true; this._render(); });
+    on("[data-close-backup]", () => { this._backup = false; this._render(); });
+    on("[data-copy]", async () => {
+      const t = this.shadowRoot.getElementById("bk");
+      try { await navigator.clipboard.writeText(t.value); this._msg = "Copié."; }
+      catch (e) { t.removeAttribute("readonly"); t.select(); document.execCommand && document.execCommand("copy"); this._msg = "Copié (ou sélectionné : copie-le à la main)."; }
+      this._backup = false; this._render();
+    });
+    on("[data-dl]", () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([this._backupJson()], { type: "application/json" }));
+      a.download = "rotation-sauvegarde.json"; document.body.appendChild(a); a.click(); a.remove();
+    });
     on("[data-menu]", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
     on("[data-tab]", (e) => { this._tab = e.dataset.tab; this._msg = ""; this._render(); });
     on("[data-code]", (e) => { this._confirmDel = false; this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });

@@ -2,6 +2,8 @@
 
 ## À venir
 
+- Carte de saisie : bouton « ↶ Annuler » pendant 12 s après chaque saisie, gomme ou correction (il rétablit les événements tels qu'ils étaient).
+- Panneau, onglet Règles : « Sauvegarder les règles » affiche (à copier) et télécharge règles, seuils, calendriers et prénoms.
 - Panneau : sur téléphone, un bouton menu dans le bandeau rouvre le menu latéral de Home Assistant.
 
 - Panneau : la suppression d'une règle demande maintenant une confirmation (message puis bouton rouge).
