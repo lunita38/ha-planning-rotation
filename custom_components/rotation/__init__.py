@@ -16,6 +16,15 @@ PLATFORMS = ["sensor", "binary_sensor"]
 CHUNK_DAYS = 90
 
 
+def _create_fields(entity_id: str, e: dict) -> dict:
+    """Champs de calendar.create_event ; début et fin dans le même fuseau (nuit qui change d'heure)."""
+    f = {"entity_id": entity_id, **recopie.service_fields(e)}
+    for k in ("start_date_time", "end_date_time"):
+        if k in f:
+            f[k] = dt_util.as_local(f[k])
+    return f
+
+
 def _iso(v) -> str:
     return v.isoformat() if hasattr(v, "isoformat") else str(v)
 
@@ -90,7 +99,7 @@ async def _async_deplacer(call: ServiceCall) -> dict:
             if it["creer"]:
                 await hass.services.async_call(
                     "calendar", "create_event",
-                    {"entity_id": d["cible"], **recopie.service_fields(it["event"])}, blocking=True)
+                    _create_fields(d["cible"], it["event"]), blocking=True)
                 crees += 1
             if not it["uid"]:
                 raise HomeAssistantError("Événement sans identifiant : suppression impossible.")
@@ -118,7 +127,7 @@ async def _async_recopier(call: ServiceCall) -> dict:
     if d["ecrire"]:
         for e in p["a_creer"]:
             await hass.services.async_call(
-                "calendar", "create_event", {"entity_id": d["cible"], **recopie.service_fields(e)}, blocking=True)
+                "calendar", "create_event", _create_fields(d["cible"], e), blocking=True)
             crees += 1
 
     def brief(e):
