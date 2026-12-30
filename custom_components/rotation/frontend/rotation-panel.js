@@ -6,8 +6,8 @@ const ROLES = [["", "Aucun"], ["court", "Forfait à part"], ["conge", "Congé"],
 const SEUILS = [["roll_max_h", "Alerte au-delà de (h sur 7 jours glissants)"], ["week_max_h", "Semaine mise en valeur au-delà de (h)"], ["theo_h", "Heures théoriques par jour ouvré"], ["ferie_h", "Heures par jour férié non travaillé"], ["max_h", "Événement exclu au-delà de (h)"], ["night_from", "Nuit à partir de (h)"], ["night_to", "Nuit jusqu'à (h)"]];
 
 const AIDE = {
-  regles: "Chaque règle dit comment compter un code écrit dans ton calendrier (ex. « SDN 20h » compte sa durée, « CA » compte 7 h 30). Touche une règle pour la modifier, « + » pour en ajouter.",
-  calendriers: "Les calendriers que Rotation lit pour calculer tes heures. Le premier de « Gardes » reçoit les gardes saisies ; une règle peut écrire ailleurs (ex. SP-AM → CDOSF).",
+  regles: "Chaque règle dit comment compter un code écrit dans ton calendrier (ex. « NUIT 20h » compte sa durée, « CA » compte 7 h 30). Touche une règle pour la modifier, « + » pour en ajouter.",
+  calendriers: "Les calendriers que Rotation lit pour calculer tes heures. Le premier de « Gardes » reçoit les gardes saisies ; une règle peut écrire ailleurs (ex. ACT-A → ANNEXE).",
   seuils: "Les limites qui déclenchent les alertes (ex. plus de 60 h sur 7 jours glissants) et les horaires de nuit pour les primes.",
   prenoms: "Les prénoms de tes collègues, proposés en un tap quand tu saisis une garde qui en demande un.",
 };
@@ -22,7 +22,7 @@ const HINT = {
   cal: "Où cette règle écrit quand tu la saisis. Vide = le calendrier de gardes par défaut.",
   prime: "Les heures de nuit et de week-end de ce code comptent pour les primes.",
   prenom: "À la saisie, un repère orange « ? » rappelle que le prénom de la collègue manque.",
-  cumulable: "Peut s'ajouter à un autre code le même jour (ex. CME, REU). Sinon, un seul code par jour.",
+  cumulable: "Peut s'ajouter à un autre code le même jour (ex. FORFAIT, REUNION). Sinon, un seul code par jour.",
 };
 const hint = (k) => `<div class="hint">${HINT[k]}</div>`;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -116,7 +116,7 @@ class RotationPanel extends HTMLElement {
     const c = this._cfg, all = Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.")).sort();
     return ROLES_CAL.map(([k, l]) => `<div class="grp">${l}</div><div class="chips">${(c.calendriers[k] || []).map((id) => `<span class="chip" data-rm="${k}|${id}">${esc(this._calName(id))} ✕</span>`).join("") || '<span class="sub">Aucun</span>'}</div>
       <select data-addcal="${k}"><option value="">+ Ajouter un calendrier…</option>${all.filter((e) => !(c.calendriers[k] || []).includes(e)).map((e) => `<option value="${e}">${esc(this._calName(e))}</option>`).join("")}</select>`).join("")
-      + `<p class="sub">Le premier calendrier de « Gardes » reçoit la saisie par défaut ; une règle peut imposer un autre calendrier d'écriture (SP-AM et SP-SOI → CDOSF).</p>`;
+      + `<p class="sub">Le premier calendrier de « Gardes » reçoit la saisie par défaut ; une règle peut imposer un autre calendrier d'écriture (ACT-A et ACT-B → ANNEXE).</p>`;
   }
 
   _seuils() {
@@ -137,7 +137,7 @@ class RotationPanel extends HTMLElement {
     const cals = [["", "Calendrier de saisie par défaut"], ...Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.")).sort().map((e) => [e, this._calName(e)])];
     const sw = (id, l, v, k) => `<div class="sw">${l}<input type="checkbox" id="${id}" ${v ? "checked" : ""}></div>${hint(k)}`;
     return `<div class="dim" data-close></div><div class="sheet"><h3>${isNew ? "Nouvelle règle" : esc(code)}</h3>
-      ${isNew ? '<label>Code (tel qu\'écrit dans le calendrier)</label><input id="f-code" placeholder="ex. SDN 20h">' : ""}
+      ${isNew ? '<label>Code (tel qu\'écrit dans le calendrier)</label><input id="f-code" placeholder="ex. NUIT 20h">' : ""}
       <div class="row"><div><label>Comportement</label>${sel("f-mode", MODES, r.mode)}${hint("mode")}</div><div><label>Heures (forfait)</label><input id="f-heures" type="number" step="0.25" value="${esc(r.heures)}">${hint("heures")}</div></div>
       <div class="row"><div><label>Famille</label>${sel("f-famille", FAMILLES, r.famille)}${hint("famille")}</div><div><label>Rôle particulier</label>${sel("f-role", ROLES, r.role || "")}${hint("role")}</div></div>
       <div class="row"><div><label>Groupe</label><input id="f-groupe" value="${esc(r.groupe)}">${hint("groupe")}</div><div><label>Nom affiché</label><input id="f-libelle" value="${esc(r.libelle)}">${hint("libelle")}</div></div>

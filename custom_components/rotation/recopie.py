@@ -53,7 +53,7 @@ def plan(source: list[dict], cible: list[dict], *, code_apres_nuit: str | None =
          duree_h: float | None = None, codes_exclus: list[str] | None = None) -> dict:
     """Retourne {"a_creer": [...], "deja_present": n, "suspects": [...]}.
 
-    code_apres_nuit : un code (ex. « DN ») qui n'est valable que le lendemain d'une nuit,
+    code_apres_nuit : un code (ex. « SUITE ») qui n'est valable que le lendemain d'une nuit,
     une seule fois par jour, et (si duree_h) avec cette durée. Les autres sont « suspects »
     et ne sont pas recopiés.
     """

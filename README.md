@@ -13,6 +13,25 @@ Intégration Home Assistant qui calcule les heures d'un planning de gardes à pa
 - `rotation/year` (`year: AAAA`) : totaux par mois et par type pour l'année.
 - `rotation/grid` (`start`, `end`) : événements de la période, pour une grille de semaines.
 
+## Panneau Rotation (menu latéral)
+Réservé aux administrateurs. Tous les réglages sur un seul écran, avec une explication sous chaque champ :
+- **Règles** : liste par groupe, avec couleur et pastilles ; un tap ouvre la fiche de la règle (feuille du bas), « + » en ajoute une.
+- **Calendriers** : calendriers lus, par rôle (gardes, réunions, annexes, jours fériés). Le premier calendrier de gardes reçoit la saisie par défaut.
+- **Seuils** : alerte sur 7 jours, semaine chargée, heures théoriques, plage de nuit.
+- **Prénoms** : prénoms proposés en un tap lors de la saisie.
+Le panneau lit et écrit les mêmes réglages que « Configurer ».
+
+## Saisie dans les calendriers
+Les services écrivent dans les calendriers (ils doivent accepter l'écriture, par exemple Google Agenda) :
+- `rotation.saisir` (`jour`, `code`, `prenom`, `debut`, `fin`) : ajoute un code sur un jour. Les horaires, s'ils manquent, sont déduits de l'historique du calendrier. Un seul code par jour, sauf codes déclarés « cumulables ». Si la règle exige un prénom et qu'il manque, la réponse l'indique (la garde est quand même enregistrée).
+- `rotation.vider_jour` (`jour`) : supprime tous les événements du jour dans les calendriers de gardes.
+- `rotation.definir_prenom` (`jour`, `prenom`) : ajoute ou remplace le prénom du jour (une journée entière portant ce prénom ; vide = l'enlever).
+Chaque règle peut avoir un **calendrier d'écriture** propre ; sinon c'est le premier calendrier de gardes.
+
+## Recopie entre calendriers
+- `rotation.recopier_calendrier` (`source`, `cible`, `debut`, `fin`, `ecrire`, `codes_exclus`, `code_apres_nuit`, `duree_h`) : crée dans la cible les événements absents (sans doublon, rejouable). Sans `ecrire`, ne fait qu'un rapport. Appelle-le par périodes d'un an : sur de longues périodes la réponse peut arriver trop tard, mais le travail continue.
+- `rotation.deplacer_codes` (`source`, `cible`, `codes`, `debut`, `fin`, `ecrire`) : supprime de la source les événements portant ces codes et les recrée dans la cible s'il n'y a aucun événement ce jour-là.
+
 ## Réglages (Configurer)
 Un seul choix par ouverture de l'écran.
 - **Calendriers** : gardes, réunions, annexes (heures informatives, non payées) et jours fériés.
@@ -22,7 +41,8 @@ Un seul choix par ouverture de l'écran.
   - **Heures** (forfait) et **primes** de nuit et de week-end ;
   - **Famille** : garde, repos, autre ou annexe (heures informatives) ;
   - **Couleur** facultative, **nom affiché** et **groupe** de l'année facultatifs ;
-  - **Rôle particulier** : forfait à part, congé, arrêt ou repos collé aux congés. Les rôles congé et arrêt dessinent les bandes de la grille et leurs totaux.
+  - **Rôle particulier** : forfait à part, congé, arrêt ou repos collé aux congés. Les rôles congé et arrêt dessinent les bandes de la grille et leurs totaux ;
+  - **Prénom obligatoire**, **cumulable** avec un autre code le même jour, et **calendrier d'écriture** (pour la saisie).
 
 Chaque champ a une explication sous lui dans l'écran.
 
@@ -30,4 +50,4 @@ Chaque champ a une explication sous lui dans l'écran.
 Après l'installation, aucune règle n'existe : ajoute-les une par une avec « Ajouter une règle de code ». Sans règle, les événements d'une heure ou moins sont traités comme de simples notes, et les événements plus longs comptent leur durée.
 
 ## État
-Calculs vérifiés par comparaison avec une ancienne implémentation en JavaScript, mois et année, sur des jeux de données de test. Écran « Configurer » et commandes WebSocket : à confirmer à l'usage dans Home Assistant.
+Calculs vérifiés par comparaison avec une ancienne implémentation en JavaScript, mois et année, sur des jeux de données de test. Panneau, saisie et recopie : testés en conditions réelles pendant la préversion.

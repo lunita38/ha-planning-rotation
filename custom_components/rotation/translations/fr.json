@@ -200,7 +200,7 @@
         },
         "code_apres_nuit": {
           "name": "Code valable après une nuit",
-          "description": "Code (ex. DN) recopié seulement si la veille finit par une nuit, une fois par jour ; les autres sont listés comme suspects."
+          "description": "Code (ex. SUITE) recopié seulement si la veille finit par une nuit, une fois par jour ; les autres sont listés comme suspects."
         },
         "duree_h": {
           "name": "Durée de ce code",
@@ -208,7 +208,7 @@
         },
         "codes_exclus": {
           "name": "Codes à ne pas recopier",
-          "description": "Codes ignorés (ex. SPam, SPsoi), déjà présents ailleurs."
+          "description": "Codes ignorés (ex. ACT-A, ACT-B), déjà présents ailleurs."
         }
       }
     },
@@ -252,7 +252,7 @@
         },
         "code": {
           "name": "Code",
-          "description": "Code de la règle (ex. SDN 20h)."
+          "description": "Code de la règle (ex. NUIT 20h)."
         },
         "prenom": {
           "name": "Prénom",
