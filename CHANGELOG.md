@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0-beta8
+
+- **Carte de saisie** `custom:rotation-saisie-card` (chargée automatiquement par l'intégration) : grille des semaines cliquable. Un appui sur un jour ouvre une feuille avec ses événements (correction, suppression), le prénom et l'ajout d'un code. Mode rapide : choisir un code puis toucher des jours ; la gomme vide un jour. Bouton « + » pour un autre événement (calendrier au choix). Repère orange « ? » quand un code qui exige un prénom n'en a pas.
+- Commandes WebSocket `rotation/saisie_data` (lecture) et `rotation/saisie_action` (écritures, administrateur).
+- La gomme efface les codes du jour là où ils sont écrits (calendrier de gardes, réunions, annexe, calendrier d'une règle) et le prénom du premier calendrier de gardes ; les autres événements (anniversaires…) restent. La suppression d'un code affiché efface aussi ses copies identiques dans les autres calendriers. Les jours fériés et vacances restent en lecture seule.
+- Correctif : le panneau réessaie la lecture pendant le rechargement de l'intégration qui suit un enregistrement (message « Rotation n'est pas configurée »).
+
 ## 1.3.0-beta7
 
 - **Panneau Rotation** dans le menu latéral (administrateurs) : toutes les règles sur un écran (liste par groupe, fiche en feuille du bas avec aide sous chaque champ), calendriers par rôle, seuils et prénoms des collègues. Lit et écrit les mêmes réglages que « Configurer ». Commandes `rotation/config_get` et `rotation/config_set`.

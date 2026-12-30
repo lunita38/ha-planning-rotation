@@ -12,10 +12,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from . import engine, recopie, saisie, websocket_api
-from .const import CONF_GARDES
+from .const import CONF_ANNEXE, CONF_GARDES, CONF_REUNIONS
 from .coordinator import RotationCoordinator
 
 PANEL_URL = "/rotation_static/rotation-panel.js"
+CARD_URL = "/rotation_static/rotation-saisie-card.js"
 PLATFORMS = ["sensor", "binary_sensor"]
 CHUNK_DAYS = 90
 
@@ -162,7 +163,7 @@ def _jour_entier(e: dict) -> bool:
     return not isinstance(recopie.normalize(e)["start"], datetime)
 
 
-def _classer(jour_events: list[dict], regles: dict) -> tuple[list[dict], list[dict]]:
+def _classer(jour_events: list[dict], regles: dict, cal_prenom: str | None = None) -> tuple[list[dict], list[dict]]:
     """Sépare les événements d'un jour en (codes connus, prénoms)."""
     codes, prenoms = [], []
     for e in jour_events:
@@ -171,16 +172,32 @@ def _classer(jour_events: list[dict], regles: dict) -> tuple[list[dict], list[di
             (v for kk, v in regles.items() if kk.endswith("*") and engine.canon(k).startswith(kk[:-1])), None)
         if r is not None:
             codes.append(e)
-        elif _jour_entier(e) and k.strip():
+        elif _jour_entier(e) and k.strip() and (cal_prenom is None or e.get('calendrier') == cal_prenom):
             prenoms.append(e)
     return codes, prenoms
 
 
+def _calendriers_saisie(coord) -> list[str]:
+    """Calendriers où l'on cherche un code déjà saisi : tous les calendriers modifiables
+    (le premier calendrier de gardes d'abord) et ceux que des règles désignent."""
+    c = coord._conf
+    out: list[str] = []
+    for cal in (c.get(CONF_GARDES) or []) + (c.get(CONF_REUNIONS) or []) + (c.get(CONF_ANNEXE) or []) + [
+            r.calendrier for r in coord.settings.rules.values() if r.calendrier]:
+        if cal and cal not in out:
+            out.append(cal)
+    return out
+
+
+def _cal_prenom(coord) -> str | None:
+    ids = coord._conf.get(CONF_GARDES) or []
+    return ids[0] if ids else None
+
+
 async def _jour(hass, coord, jour: date) -> tuple[list[dict], dict]:
-    """Événements du jour dans les calendriers de gardes, avec leur calendrier d'origine."""
-    ids = (coord._conf.get(CONF_GARDES) or [])
+    """Événements du jour dans les calendriers de saisie, avec leur calendrier d'origine."""
     out = []
-    for cal in ids:
+    for cal in _calendriers_saisie(coord):
         for e in await _fetch_with_uid(hass, cal, jour, jour):
             if recopie._day(recopie.normalize(e)["start"]) != jour:
                 continue  # événement commencé la veille (nuit)
@@ -205,7 +222,7 @@ async def _async_saisir(call: ServiceCall) -> dict:
     if not cible:
         raise HomeAssistantError("Aucun calendrier de gardes configuré.")
     events, regles = await _jour(hass, coord, jour)
-    codes, prenoms = _classer(events, regles)
+    codes, prenoms = _classer(events, regles, _cal_prenom(coord))
     err = saisie.verifier_ajout([e["summary"] for e in codes], code, regles, engine.canon)
     if err:
         raise HomeAssistantError(err)
@@ -243,12 +260,13 @@ async def _async_saisir(call: ServiceCall) -> dict:
 
 
 async def _async_vider_jour(call: ServiceCall) -> dict:
-    """Gomme : supprime tous les événements du jour dans les calendriers de gardes."""
+    """Gomme : supprime les codes du jour là où ils sont écrits, et le prénom (les autres événements restent)."""
     hass, d = call.hass, call.data
     coord = _coordinator(hass)
-    events, _ = await _jour(hass, coord, d["jour"])
+    events, regles = await _jour(hass, coord, d["jour"])
+    codes, prenoms = _classer(events, regles, _cal_prenom(coord))
     n = 0
-    for e in events:
+    for e in codes + prenoms:
         if not e.get("uid"):
             continue
         await _calendar_entity(hass, e["calendrier"]).async_delete_event(e["uid"], e.get("recurrence_id"))
@@ -261,7 +279,7 @@ async def _async_prenom(call: ServiceCall) -> dict:
     hass, d = call.hass, call.data
     coord = _coordinator(hass)
     events, regles = await _jour(hass, coord, d["jour"])
-    _codes, prenoms = _classer(events, regles)
+    _codes, prenoms = _classer(events, regles, _cal_prenom(coord))
     for p in prenoms:
         if p.get("uid"):
             await _calendar_entity(hass, p["calendrier"]).async_delete_event(p["uid"], p.get("recurrence_id"))
@@ -271,6 +289,60 @@ async def _async_prenom(call: ServiceCall) -> dict:
                                     "start": d["jour"], "end": d["jour"] + timedelta(days=1)})
     await coord.async_request_refresh()
     return {"prenom": d["prenom"].strip(), "remplace": len(prenoms)}
+
+
+# ------------------------------------------- événements libres (fenêtre « + », corrections)
+
+def _calendriers_editables(coord) -> set[str]:
+    """Calendriers où l'on peut écrire : tout sauf les jours fériés et vacances."""
+    c = coord._conf
+    return set((c.get(CONF_GARDES) or []) + (c.get(CONF_REUNIONS) or []) + (c.get(CONF_ANNEXE) or []))
+
+
+def _evenement_depuis(d: dict) -> dict:
+    """Événement à créer depuis la saisie (jour entier ou heures)."""
+    ev = {"summary": d["summary"].strip()}
+    if not ev["summary"]:
+        raise HomeAssistantError("Le titre est vide.")
+    if d.get("lieu"):
+        ev["location"] = d["lieu"]
+    if d.get("description"):
+        ev["description"] = d["description"]
+    jour = date.fromisoformat(d["jour"])
+    if d.get("journee_entiere", True):
+        fin = date.fromisoformat(d["jour_fin"]) if d.get("jour_fin") else jour
+        ev["start"], ev["end"] = jour, fin + timedelta(days=1)
+    else:
+        deb, fin = time.fromisoformat(d["debut"]), time.fromisoformat(d["fin"])
+        ev["start"] = datetime.combine(jour, deb, dt_util.DEFAULT_TIME_ZONE)
+        ev["end"] = datetime.combine(jour, fin, dt_util.DEFAULT_TIME_ZONE)
+        if ev["end"] <= ev["start"]:
+            ev["end"] += timedelta(days=1)
+    return ev
+
+
+async def async_action_evenement(hass: HomeAssistant, d: dict) -> dict:
+    """Ajoute, modifie (créer puis supprimer l'ancien) ou supprime un événement."""
+    coord = _coordinator(hass)
+    ok = _calendriers_editables(coord)
+    action = d["action"]
+    if action in ("ajouter", "modifier"):
+        cible = d["calendrier"]
+        if cible not in ok:
+            raise HomeAssistantError("Ce calendrier n'est pas modifiable (jours fériés et vacances en lecture seule).")
+        await _creer(hass, cible, _evenement_depuis(d))
+    if action in ("modifier", "supprimer"):
+        ancien = d.get("ancien_calendrier") or d["calendrier"]
+        if ancien not in ok:
+            raise HomeAssistantError("Cet événement n'est pas modifiable.")
+        if not d.get("uid"):
+            raise HomeAssistantError("Événement sans identifiant.")
+        await _calendar_entity(hass, ancien).async_delete_event(d["uid"], d.get("recurrence_id"))
+        for c in d.get("copies") or []:  # même événement dans une copie du calendrier
+            if c["cal"] in ok and c.get("uid"):
+                await _calendar_entity(hass, c["cal"]).async_delete_event(c["uid"], c.get("rid"))
+    await coord.async_request_refresh()
+    return {"ok": True}
 
 
 async def _async_register_panel(hass: HomeAssistant) -> None:
@@ -287,6 +359,10 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         hass, webcomponent_name="rotation-panel", frontend_url_path="rotation",
         module_url=f"{PANEL_URL}?v={version}", sidebar_title="Rotation", sidebar_icon="mdi:calendar-sync",
         require_admin=True, config={})
+    carte = Path(__file__).parent / "frontend" / "rotation-saisie-card.js"
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(carte), False)])
+    from homeassistant.components.frontend import add_extra_js_url
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
     hass.data["rotation_panel"] = True
 
 

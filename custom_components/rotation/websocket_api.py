@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from dataclasses import asdict
 
-from . import detail, engine
+from . import detail, engine, recopie, saisie
 from .const import CONF_ANNEXE, CONF_FERIES, CONF_GARDES, CONF_REUNIONS, DOMAIN
 
 
@@ -26,6 +26,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_grid)
     websocket_api.async_register_command(hass, ws_config_get)
     websocket_api.async_register_command(hass, ws_config_set)
+    websocket_api.async_register_command(hass, ws_saisie_data)
+    websocket_api.async_register_command(hass, ws_saisie_action)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "rotation/month", vol.Required("month"): str})
@@ -149,3 +151,90 @@ async def ws_config_set(hass, connection, msg):
         opts["prenoms"] = sorted({p.strip() for p in msg["prenoms"] if p.strip()})
     hass.config_entries.async_update_entry(coord.entry, options=opts)
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "rotation/saisie_data", vol.Required("start"): str, vol.Required("end"): str})
+@websocket_api.async_response
+async def ws_saisie_data(hass, connection, msg):
+    """Événements modifiables (avec identifiant), palette des codes, prénoms et jours où un prénom manque."""
+    from . import _calendriers_editables, _fetch_with_uid
+    coord = _coordinator(hass)
+    if coord is None:
+        connection.send_error(msg["id"], "not_loaded", "Rotation n'est pas configurée")
+        return
+    try:
+        start, end = date.fromisoformat(msg["start"]), date.fromisoformat(msg["end"])
+        if (end - start).days > 70:
+            raise ValueError("période trop longue")
+        editables = _calendriers_editables(coord)
+        events, garde_events, vus = [], [], {}
+        premier = (coord._conf.get(CONF_GARDES) or [None])[0]
+        for kind, key in (("garde", CONF_GARDES), ("reunion", CONF_REUNIONS), ("annexe", CONF_ANNEXE), ("ferie", CONF_FERIES)):
+            for cal in coord._conf.get(key) or []:
+                for e in await _fetch_with_uid(hass, cal, start, end):
+                    n = recopie.normalize(e)
+                    cle = ((e["summary"] or "").strip().casefold(), str(n["start"]), str(n["end"]))
+                    if cle in vus:  # même événement dans une copie du calendrier : on garde la trace pour l'effacer aussi
+                        vus[cle]["copies"].append({"cal": cal, "uid": e["uid"], "rid": e.get("recurrence_id")})
+                        continue
+                    jour_entier = not isinstance(n["start"], datetime)
+                    item = {"uid": e["uid"], "rid": e.get("recurrence_id"), "cal": cal, "kind": kind,
+                            "editable": cal in editables, "summary": e["summary"], "location": e.get("location"),
+                            "start": str(e["start"]), "end": str(e["end"]), "all_day": jour_entier,
+                            "jour": recopie._day(n["start"]).isoformat(), "prenom_ok": cal == premier}
+                    item["copies"] = []
+                    vus[cle] = item
+                    events.append(item)
+                    if kind == "garde" and cal == premier:
+                        garde_events.append(e)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    except Exception as err:  # noqa: BLE001
+        connection.send_error(msg["id"], "calendar_error", str(err))
+        return
+    st = coord.settings
+    manque = saisie.jours_prenom_manquant(garde_events, lambda t: st.rule_for(engine.canon(t), t), engine.canon)
+    manque = [j for j in manque if msg["start"] <= j <= msg["end"]]
+    cfg = _config(coord)
+    noms = {}
+    for cal in editables | {c for k in (CONF_FERIES,) for c in (coord._conf.get(k) or [])}:
+        s = hass.states.get(cal)
+        noms[cal] = (s.name if s else cal)
+    cal_groupes = {"gardes": coord._conf.get(CONF_GARDES) or [], "reunions": coord._conf.get(CONF_REUNIONS) or [],
+                   "annexe": coord._conf.get(CONF_ANNEXE) or []}
+    connection.send_result(msg["id"], {"events": events, "regles": cfg["regles"], "prenoms": cfg["prenoms"],
+                                       "manque": manque, "calendriers": cal_groupes, "noms": noms})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "rotation/saisie_action",
+    vol.Required("action"): vol.In(["saisir", "vider", "prenom", "ajouter", "modifier", "supprimer"]),
+    vol.Optional("jour"): str, vol.Optional("code"): str, vol.Optional("prenom"): str,
+    vol.Optional("debut"): str, vol.Optional("fin"): str, vol.Optional("summary"): str,
+    vol.Optional("calendrier"): str, vol.Optional("ancien_calendrier"): str, vol.Optional("uid"): str,
+    vol.Optional("recurrence_id"): vol.Any(str, None), vol.Optional("journee_entiere"): bool,
+    vol.Optional("jour_fin"): str, vol.Optional("lieu"): str, vol.Optional("description"): str, vol.Optional("copies"): list})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_saisie_action(hass, connection, msg):
+    """Écritures de la carte de saisie (réservées aux administrateurs)."""
+    from . import async_action_evenement
+    from homeassistant.exceptions import HomeAssistantError
+    a = msg["action"]
+    try:
+        if a in ("saisir", "vider", "prenom"):
+            service = {"saisir": "saisir", "vider": "vider_jour", "prenom": "definir_prenom"}[a]
+            data = {"jour": msg["jour"]}
+            for k in ("code", "prenom", "debut", "fin"):
+                if msg.get(k):
+                    data[k] = msg[k]
+            if a == "prenom":
+                data["prenom"] = msg.get("prenom", "")
+            res = await hass.services.async_call("rotation", service, data, blocking=True, return_response=True)
+        else:
+            res = await async_action_evenement(hass, dict(msg))
+    except (HomeAssistantError, vol.Invalid, ValueError, KeyError) as err:
+        connection.send_error(msg["id"], "action_failed", str(err))
+        return
+    connection.send_result(msg["id"], res)
