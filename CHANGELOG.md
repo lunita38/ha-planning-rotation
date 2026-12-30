@@ -1,5 +1,9 @@
 # Changelog
 
+## À venir
+
+- **Panneau Rotation** dans le menu latéral (administrateurs) : toutes les règles sur un écran (liste par groupe, fiche en feuille du bas avec aide sous chaque champ), calendriers par rôle, seuils et prénoms des collègues. Lit et écrit les mêmes réglages que « Configurer ». Commandes `rotation/config_get` et `rotation/config_set`.
+
 ## 1.3.0-beta6
 
 - Règles : trois nouveaux réglages dans « Configurer » : **prénom obligatoire** (saisie), **cumulable** avec un autre code le même jour, et **calendrier d'écriture** du code (vide = calendrier de saisie par défaut).
