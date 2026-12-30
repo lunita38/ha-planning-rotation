@@ -103,8 +103,8 @@ class RotationPanel extends HTMLElement {
       .sw input{width:auto}
       .btn{margin-top:12px;border-radius:12px;background:var(--primary-color);color:#fff;text-align:center;padding:12px;font-weight:600;cursor:pointer}
       .btn2{margin-top:8px;border-radius:12px;border:1px solid var(--divider-color);text-align:center;padding:10px;font-size:14px;cursor:pointer}
-      .btn2.red{color:var(--error-color,#c0392b)}
-      .cc{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;vertical-align:middle;margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border:1px solid var(--divider-color);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--card-background-color)}
+      .btn2.red{color:var(--error-color,#c0392b)}.btn.red{background:var(--error-color,#c0392b)}
+      .warnbox{background:color-mix(in srgb,#e53935 14%,transparent);border:1px solid #e53935;border-radius:10px;padding:8px 10px;margin:10px 0 6px;font-size:13px}.cc{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;vertical-align:middle;margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border:1px solid var(--divider-color);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--card-background-color)}
       .help{background:color-mix(in srgb,var(--primary-color) 10%,transparent);border-radius:12px;padding:9px 12px;font-size:13px;margin:0 0 8px}.hint{font-size:11px;color:var(--secondary-text-color);margin:3px 2px 0}.msg{margin:8px 2px;font-size:13px;color:var(--primary-color)}
     </style>
     <div class="wrap"><div class="ban">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div>
@@ -156,17 +156,18 @@ class RotationPanel extends HTMLElement {
       <div class="row"><div><label>Début</label><input id="f-debut" type="time" value="${esc(r.debut || "")}"${r.journee ? " disabled" : ""}>${hint("debut")}</div><div><label>Fin</label><input id="f-fin" type="time" value="${esc(r.fin || "")}"${r.journee ? " disabled" : ""}>${hint("fin")}</div></div>
       ${sw("f-journee", "Toute la journée (sans heures)", r.journee, "journee")}
       ${sw("f-prime", "Compte pour les primes", r.prime, "prime")}${sw("f-prenom", "Prénom de la collègue obligatoire", r.prenom, "prenom")}${sw("f-cumulable", "Cumulable avec un autre code le même jour", r.cumulable, "cumulable")}
-      <div class="btn" data-ok>Enregistrer</div>${isNew ? "" : '<div class="btn2 red" data-del>Supprimer cette règle</div>'}<div class="btn2" data-close>Annuler</div></div>`;
+      <div class="btn" data-ok>Enregistrer</div>${isNew ? "" : this._confirmDel ? `<div class="warnbox">Supprimer définitivement la règle « ${esc(code)} » ? Les événements déjà écrits dans ton agenda ne sont pas touchés, mais ils ne seront plus comptés.</div><div class="btn red" data-del-ok>Oui, supprimer la règle</div>` : '<div class="btn2 red" data-del>Supprimer cette règle</div>'}<div class="btn2" data-close>Annuler</div></div>`;
   }
 
   _bind() {
     const $ = (s) => this.shadowRoot.querySelectorAll(s), on = (s, f) => $(s).forEach((e) => e.addEventListener("click", () => f(e)));
     on("[data-tab]", (e) => { this._tab = e.dataset.tab; this._msg = ""; this._render(); });
-    on("[data-code]", (e) => { this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
+    on("[data-code]", (e) => { this._confirmDel = false; this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
     on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "", journee: false, debut: "", fin: "" }, isNew: true }; this._render(); });
-    on("[data-close]", () => { this._edit = null; this._render(); });
+    on("[data-close]", () => { this._edit = null; this._confirmDel = false; this._render(); });
     on("[data-ok]", () => this._okRule());
-    on("[data-del]", () => { const regles = { ...this._cfg.regles }; delete regles[this._edit.code]; this._edit = null; this._save({ regles }, "Règle supprimée."); });
+    on("[data-del]", () => { this._confirmDel = true; this._render(); });
+    on("[data-del-ok]", () => { const regles = { ...this._cfg.regles }; delete regles[this._edit.code]; this._edit = null; this._confirmDel = false; this._save({ regles }, "Règle supprimée."); });
     $("[data-calcol]").forEach((i) => i.addEventListener("change", () => this._save({ couleurs_cal: { ...(this._cfg.couleurs_cal || {}), [i.dataset.calcol]: i.value } }, "Couleur enregistrée.")));
     on("[data-rm]", (e) => { const [k, id] = e.dataset.rm.split("|"); const cal = { ...this._cfg.calendriers, [k]: this._cfg.calendriers[k].filter((x) => x !== id) }; this._save({ calendriers: cal }); });
     $("[data-addcal]").forEach((s) => s.addEventListener("change", () => { if (!s.value) return; const k = s.dataset.addcal; this._save({ calendriers: { ...this._cfg.calendriers, [k]: [...(this._cfg.calendriers[k] || []), s.value] } }); }));
