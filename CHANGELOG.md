@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0-beta4
+
+- Correctif `rotation.deplacer_codes` : la suppression ne trouvait pas l'identifiant des événements (le service de lecture de Home Assistant ne le renvoie pas) ; lecture directe par le calendrier.
+
 ## 1.3.0-beta3
 
 - Service `rotation.deplacer_codes` : supprime d'un calendrier les événements portant certains codes (ex. SPam, SPsoi) et les recrée dans un autre s'il n'y a aucun événement ce jour-là. Rapport par défaut.

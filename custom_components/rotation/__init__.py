@@ -55,11 +55,32 @@ def _calendar_entity(hass: HomeAssistant, entity_id: str):
     return ent
 
 
+async def _fetch_with_uid(hass: HomeAssistant, entity_id: str, first: date, last: date) -> list[dict]:
+    """Lit via l'entité (le service calendar.get_events ne renvoie pas l'identifiant des événements)."""
+    ent = _calendar_entity(hass, entity_id)
+    seen, out = set(), []
+    cur = first
+    while cur <= last:
+        nxt = min(cur + timedelta(days=CHUNK_DAYS), last + timedelta(days=1))
+        evs = await ent.async_get_events(
+            hass, datetime.combine(cur, time.min, dt_util.DEFAULT_TIME_ZONE),
+            datetime.combine(nxt, time.min, dt_util.DEFAULT_TIME_ZONE))
+        for e in evs:
+            k = (e.uid, e.recurrence_id, e.summary, str(e.start), str(e.end))
+            if k not in seen:
+                seen.add(k)
+                out.append({"summary": e.summary, "description": e.description, "location": e.location,
+                            "start": _iso(e.start), "end": _iso(e.end), "uid": e.uid,
+                            "recurrence_id": e.recurrence_id})
+        cur = nxt
+    return out
+
+
 async def _async_deplacer(call: ServiceCall) -> dict:
     """Supprime de la source les événements portant certains codes et les recrée dans la cible
     si elle n'a aucun événement ce jour-là."""
     hass, d = call.hass, call.data
-    src = await _fetch(hass, d["source"], d["debut"], d["fin"])
+    src = await _fetch_with_uid(hass, d["source"], d["debut"], d["fin"])
     dst = await _fetch(hass, d["cible"], d["debut"], d["fin"])
     items = recopie.plan_deplacement(src, dst, d["codes"])
     crees = supprimes = 0
@@ -72,7 +93,7 @@ async def _async_deplacer(call: ServiceCall) -> dict:
                     {"entity_id": d["cible"], **recopie.service_fields(it["event"])}, blocking=True)
                 crees += 1
             if not it["uid"]:
-                continue
+                raise HomeAssistantError("Événement sans identifiant : suppression impossible.")
             await source_ent.async_delete_event(it["uid"], it.get("recurrence_id"))
             supprimes += 1
     return {"mode": "ecriture" if d["ecrire"] else "rapport", "trouves": len(items),
