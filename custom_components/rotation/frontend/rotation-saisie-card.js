@@ -253,20 +253,11 @@ class RotationSaisieCard extends HTMLElement {
       const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(days.slice(s0, e0 + 1).map((x) => x.atName).find((t) => t && t !== "{AT}") || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>CA</div>`) : "<div></div>";
       return wrap(`${head("plain")}${lab}${d.today ? auj : '<div style="min-height:11px"></div>'}`, st);
     }
-    if (!d.main && d.others.length) {
-      const e0 = d.others[0], c = this._calColor(e0.cal), n = parseInt(c.slice(1), 16);
-      const fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff";
-      const t = e0.summary || "(sans titre)", lw = Math.max(...t.split(/\s+/).map((w) => w.length)), fs = lw > 10 ? 7.5 : lw > 8 ? 8.5 : t.length <= 6 ? 12 : t.length <= 14 ? 10 : 8.5;
-      const hr = e0.all_day ? "" : `<div class="sb">${hm(e0.start)}–${hm(e0.end)}</div>`;
-      const more = d.others.length > 1 ? `<span class="cme">+${d.others.length - 1}</span>` : "";
-      return wrap(`${head("solid", more)}<div class="big" style="font-size:${fs}px;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(t)}</div>${hr || (d.today ? auj : '<div style="min-height:11px"></div>')}`,
-        `border-radius:12px;background:${c};color:${fg};border:2px solid color-mix(in srgb,${c} 70%,#000)`);
-    }
     if (!d.main) {
       let bg = "color-mix(in srgb,var(--primary-text-color) 4%,transparent)", bd = "1.5px solid color-mix(in srgb,var(--primary-text-color) 30%,transparent)";
       if (d.ferie) { bg = `color-mix(in srgb,${GOLD} 20%,transparent)`; bd = `2px solid color-mix(in srgb,${GOLD} 75%,transparent)`; }
       else if (d.we) { bg = `color-mix(in srgb,${WE} 14%,transparent)`; bd = `1.5px solid color-mix(in srgb,${WE} 55%,transparent)`; }
-      const lab = `<div class="rest"><span>${d.ferie ? "férié" : "repos"}</span>${d.ferie ? `<small>${esc(d.ferie)}</small>` : ""}${d.note ? `<small class="nt">${esc(d.note)}</small>` : ""}${d.today ? auj : ""}</div>`;
+      const lab = `<div class="rest"><span>${d.ferie ? "férié" : "repos"}</span>${this._chips(d)}${d.ferie ? `<small>${esc(d.ferie)}</small>` : ""}${d.note ? `<small class="nt">${esc(d.note)}</small>` : ""}${d.today ? auj : ""}</div>`;
       return wrap(`${head("plain", q)}${lab}`, `border-radius:12px;background:${bg};border:${bd}`);
     }
     const g = d.main, p = this._pal(g);
@@ -283,9 +274,17 @@ class RotationSaisieCard extends HTMLElement {
     let low;
     if (d.needs && d.mate) low = `<div class="mate"><ha-icon icon="mdi:account-multiple"></ha-icon>${esc(d.mate)}</div>`;
     else if (d.needs) low = '<div class="mate miss" title="Prénom manquant"><ha-icon icon="mdi:account-question"></ha-icon>?</div>';
-    else low = sub(d.sub);
+    else low = d.others.length ? this._chips(d) : sub(d.sub);
     return wrap(`${head(rest ? "plain" : "solid", cme)}<div class="big" style="font-size:${fs}px;${prov ? "font-style:italic" : ""}">${esc(t)}</div>${low}`,
       `border-radius:12px;background:${bg};color:${fg};border:${bd}`);
+  }
+
+  _chips(d) {
+    return d.others.slice(0, 2).map((e) => {
+      const c = this._calColor(e.cal), n = parseInt(c.slice(1), 16);
+      const fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff";
+      return `<div class="evc" style="background:${c};color:${fg}">${esc(e.summary || "(sans titre)")}</div>`;
+    }).join("") + (d.others.length > 2 ? `<div class="evc">+${d.others.length - 2}</div>` : "");
   }
 
   _sheetHtml() {
@@ -386,6 +385,7 @@ class RotationSaisieCard extends HTMLElement {
     .auj{padding:0 4px;border-radius:5px;background:var(--primary-color);color:#fff;font-size:7.5px;font-weight:800;line-height:11px;letter-spacing:.3px}
     .big{font-weight:800;line-height:1.05;text-align:center;overflow-wrap:anywhere}
     .sb{max-width:100%;font-size:8px;line-height:1.1;text-align:center;opacity:.92;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.evc{font-size:8px;font-weight:700;line-height:1.15;border-radius:6px;padding:1px 4px;margin-top:1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
     .rest{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%}.rest span{font-size:10px;font-weight:700;line-height:1.1;color:var(--secondary-text-color)}.rest small{font-size:8px;line-height:1.1;text-align:center;color:var(--secondary-text-color);overflow-wrap:anywhere}
     .cme{padding:0 3px;border-radius:5px;background:rgba(0,0,0,.28);color:#fff;font-size:8px;font-weight:800}
     .mate{max-width:100%;box-sizing:border-box;display:inline-flex;align-items:center;gap:2px;padding:0 4px;border-radius:7px;background:color-mix(in srgb,currentColor 22%,transparent);font-size:9.5px;font-weight:700;line-height:13px;white-space:nowrap;overflow:hidden}.mate ha-icon{--mdc-icon-size:11px}
