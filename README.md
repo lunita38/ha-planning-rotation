@@ -32,7 +32,7 @@ Ajoute la carte `custom:rotation-saisie-card` à un tableau de bord (réinitiali
 
 ## Saisie dans les calendriers
 Les services écrivent dans les calendriers (ils doivent accepter l'écriture, par exemple Google Agenda) :
-- `rotation.saisir` (`jour`, `code`, `prenom`, `debut`, `fin`) : ajoute un code sur un jour. Les horaires, s'ils manquent, sont déduits de l'historique du calendrier. Un seul code par jour, sauf codes déclarés « cumulables ». Si la règle exige un prénom et qu'il manque, la réponse l'indique (la garde est quand même enregistrée).
+- `rotation.saisir` (`jour`, `code`, `prenom`, `debut`, `fin`) : ajoute un code sur un jour. Les horaires, s'ils manquent, sont ceux de la règle du code (début et fin, ou toute la journée), sinon déduits de l'historique du calendrier. Un seul code par jour, sauf codes déclarés « cumulables ». Si la règle exige un prénom et qu'il manque, la réponse l'indique (la garde est quand même enregistrée).
 - `rotation.vider_jour` (`jour`) : supprime tous les événements du jour dans les calendriers de gardes.
 - `rotation.definir_prenom` (`jour`, `prenom`) : ajoute ou remplace le prénom du jour (une journée entière portant ce prénom ; vide = l'enlever).
 Chaque règle peut avoir un **calendrier d'écriture** propre ; sinon c'est le premier calendrier de gardes.
@@ -51,7 +51,7 @@ Un seul choix par ouverture de l'écran.
   - **Famille** : garde, repos, autre ou annexe (heures informatives) ;
   - **Couleur** facultative, **nom affiché** et **groupe** de l'année facultatifs ;
   - **Rôle particulier** : forfait à part, congé, arrêt ou repos collé aux congés. Les rôles congé et arrêt dessinent les bandes de la grille et leurs totaux ;
-  - **Prénom obligatoire**, **cumulable** avec un autre code le même jour, et **calendrier d'écriture** (pour la saisie).
+  - **Prénom obligatoire**, **cumulable** avec un autre code le même jour, **calendrier d'écriture**, et **horaires de saisie** (heure de début et de fin, ou « toute la journée »), pour la saisie.
 
 Chaque champ a une explication sous lui dans l'écran.
 

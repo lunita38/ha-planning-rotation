@@ -22,6 +22,9 @@ const HINT = {
   cal: "Où cette règle écrit quand tu la saisis. Vide = le calendrier de gardes par défaut.",
   prime: "Les heures de nuit et de week-end de ce code comptent pour les primes.",
   prenom: "À la saisie, un repère orange « ? » rappelle que le prénom de la collègue manque.",
+  debut: "Heure de début proposée à la saisie. Vide : déduite de ce qui existe déjà dans ton calendrier.",
+  fin: "Heure de fin (si elle est avant le début, c'est le lendemain : ex. 20:00 → 08:00).",
+  journee: "L'événement est écrit sur toute la journée, sans heures. Début et fin sont alors ignorés.",
   cumulable: "Peut s'ajouter à un autre code le même jour (ex. FORFAIT, REUNION). Sinon, un seul code par jour.",
 };
 const hint = (k) => `<div class="hint">${HINT[k]}</div>`;
@@ -117,7 +120,7 @@ class RotationPanel extends HTMLElement {
     return Object.keys(groups).sort().map((g) => `<div class="grp">${esc(g)}</div>` + groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([code, r]) => `
       <div class="r" data-code="${esc(code)}"><i class="dot" style="${r.couleur ? "background:" + esc(r.couleur) : ""}"></i>
       <b>${esc(r.libelle || code)}<small>${esc((MODES.find((m) => m[0] === r.mode) || [])[1] || r.mode)}${r.mode === "forfait" ? " · " + r.heures + " h" : ""}${r.role ? " · " + esc((ROLES.find((x) => x[0] === r.role) || [])[1]) : ""}${r.calendrier ? " · écrit dans " + esc(this._calName(r.calendrier)) : ""}</small></b>
-      ${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}</div>`).join("")).join("") || '<p class="sub">Aucune règle.</p>';
+      ${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}${r.journee ? '<span class="pill">journée</span>' : r.debut && r.fin ? `<span class="pill">${esc(r.debut)}–${esc(r.fin)}</span>` : ""}</div>`).join("")).join("") || '<p class="sub">Aucune règle.</p>';
   }
 
   _cals() {
@@ -150,6 +153,8 @@ class RotationPanel extends HTMLElement {
       <div class="row"><div><label>Famille</label>${sel("f-famille", FAMILLES, r.famille)}${hint("famille")}</div><div><label>Rôle particulier</label>${sel("f-role", ROLES, r.role || "")}${hint("role")}</div></div>
       <div class="row"><div><label>Groupe</label><input id="f-groupe" value="${esc(r.groupe)}">${hint("groupe")}</div><div><label>Nom affiché</label><input id="f-libelle" value="${esc(r.libelle)}">${hint("libelle")}</div></div>
       <div class="row"><div><label>Couleur</label><input id="f-couleur" type="color" value="${/^#[0-9a-f]{6}$/i.test(r.couleur || "") ? r.couleur : "#9e9e9e"}">${hint("couleur")}</div><div><label>Calendrier d'écriture</label>${sel("f-cal", cals, r.calendrier || "")}${hint("cal")}</div></div>
+      <div class="row"><div><label>Début</label><input id="f-debut" type="time" value="${esc(r.debut || "")}"${r.journee ? " disabled" : ""}>${hint("debut")}</div><div><label>Fin</label><input id="f-fin" type="time" value="${esc(r.fin || "")}"${r.journee ? " disabled" : ""}>${hint("fin")}</div></div>
+      ${sw("f-journee", "Toute la journée (sans heures)", r.journee, "journee")}
       ${sw("f-prime", "Compte pour les primes", r.prime, "prime")}${sw("f-prenom", "Prénom de la collègue obligatoire", r.prenom, "prenom")}${sw("f-cumulable", "Cumulable avec un autre code le même jour", r.cumulable, "cumulable")}
       <div class="btn" data-ok>Enregistrer</div>${isNew ? "" : '<div class="btn2 red" data-del>Supprimer cette règle</div>'}<div class="btn2" data-close>Annuler</div></div>`;
   }
@@ -158,7 +163,7 @@ class RotationPanel extends HTMLElement {
     const $ = (s) => this.shadowRoot.querySelectorAll(s), on = (s, f) => $(s).forEach((e) => e.addEventListener("click", () => f(e)));
     on("[data-tab]", (e) => { this._tab = e.dataset.tab; this._msg = ""; this._render(); });
     on("[data-code]", (e) => { this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
-    on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "" }, isNew: true }; this._render(); });
+    on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "", journee: false, debut: "", fin: "" }, isNew: true }; this._render(); });
     on("[data-close]", () => { this._edit = null; this._render(); });
     on("[data-ok]", () => this._okRule());
     on("[data-del]", () => { const regles = { ...this._cfg.regles }; delete regles[this._edit.code]; this._edit = null; this._save({ regles }, "Règle supprimée."); });
@@ -176,7 +181,8 @@ class RotationPanel extends HTMLElement {
     if (!code) { this._msg = "Le code est obligatoire."; this._render(); return; }
     const rule = { mode: g("f-mode").value, heures: Number(g("f-heures").value || 0), prime: g("f-prime").checked, famille: g("f-famille").value,
       couleur: g("f-couleur").value === "#9e9e9e" && !this._edit.rule.couleur ? "" : g("f-couleur").value, role: g("f-role").value, groupe: g("f-groupe").value.trim(),
-      libelle: g("f-libelle").value.trim(), prenom: g("f-prenom").checked, cumulable: g("f-cumulable").checked, calendrier: g("f-cal").value };
+      libelle: g("f-libelle").value.trim(), prenom: g("f-prenom").checked, cumulable: g("f-cumulable").checked, calendrier: g("f-cal").value,
+      journee: g("f-journee").checked, debut: g("f-debut").value, fin: g("f-fin").value };
     this._edit = null;
     this._save({ regles: { ...this._cfg.regles, [code]: rule } }, "Règle enregistrée.");
   }

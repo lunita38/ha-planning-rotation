@@ -241,9 +241,12 @@ async def _async_saisir(call: ServiceCall) -> dict:
     err = saisie.verifier_ajout([e["summary"] for e in codes], code, regles, engine.canon)
     if err:
         raise HomeAssistantError(err)
-    # horaires : donnés, sinon déduits de l'historique du calendrier cible
-    if d.get("debut") and d.get("fin"):
-        deb, fin = d["debut"], d["fin"]
+    # horaires : donnés, sinon réglés sur la règle (journée entière ou début/fin), sinon déduits de l'historique
+    mode_h, r_deb, r_fin = saisie.horaires_regle(regles.get(engine.canon(code)))
+    if not (d.get("debut") and d.get("fin")) and mode_h == "journee":
+        ev = {"summary": code, "start": jour, "end": jour + timedelta(days=1)}
+    elif d.get("debut") and d.get("fin") or mode_h == "fixe":
+        deb, fin = (d["debut"], d["fin"]) if d.get("debut") and d.get("fin") else (r_deb, r_fin)
         ev = {"summary": code, "start": datetime.combine(jour, deb, dt_util.DEFAULT_TIME_ZONE),
               "end": datetime.combine(jour, deb, dt_util.DEFAULT_TIME_ZONE)}
         ev["end"] = datetime.combine(jour, fin, dt_util.DEFAULT_TIME_ZONE)

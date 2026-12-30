@@ -56,6 +56,9 @@ def _rule_schema(d: dict, with_code: bool = False) -> vol.Schema:
     fields[vol.Required("cumulable", default=bool(d.get("cumulable", False)))] = selector.BooleanSelector()
     fields[vol.Optional("calendrier", description={"suggested_value": d.get("calendrier", "")})] = selector.EntitySelector(
         selector.EntitySelectorConfig(domain="calendar"))
+    fields[vol.Required("journee", default=bool(d.get("journee", False)))] = selector.BooleanSelector()
+    fields[vol.Optional("debut", description={"suggested_value": d.get("debut", "")})] = str
+    fields[vol.Optional("fin", description={"suggested_value": d.get("fin", "")})] = str
     return vol.Schema(fields)
 
 
@@ -65,7 +68,8 @@ def _clean_rule(u: dict) -> dict:
             "role": "" if u.get("role") in (None, "aucun") else u["role"],
             "groupe": str(u.get("groupe") or "").strip(), "libelle": str(u.get("libelle") or "").strip(),
             "prenom": bool(u.get("prenom")), "cumulable": bool(u.get("cumulable")),
-            "calendrier": str(u.get("calendrier") or "").strip()}
+            "calendrier": str(u.get("calendrier") or "").strip(),
+            "journee": bool(u.get("journee")), "debut": str(u.get("debut") or "").strip(), "fin": str(u.get("fin") or "").strip()}
 
 
 class RotationFlow(config_entries.ConfigFlow, domain=DOMAIN):

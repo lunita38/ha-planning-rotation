@@ -47,6 +47,9 @@ class Rule:
     prenom: bool = False     # saisie : le prénom de la collègue est obligatoire pour ce code
     cumulable: bool = False  # saisie : peut s'ajouter à un autre code le même jour
     calendrier: str = ""     # saisie : calendrier où écrire ce code (vide = calendrier de saisie des gardes)
+    journee: bool = False    # saisie : événement sur toute la journée
+    debut: str = ""          # saisie : heure de début HH:MM (vide = déduite du calendrier)
+    fin: str = ""            # saisie : heure de fin HH:MM (si elle précède le début, le lendemain)
 
 
 # Une clé qui finit par « * » est un préfixe (« ARRET* » vaut pour « ARRET 1 », « ARRET 2 »…).
@@ -95,8 +98,17 @@ def settings_from_dict(d: dict | None) -> Settings:
             v.get("role", "") if v.get("role", "") in ROLES else "",
             str(v.get("groupe", "") or ""), str(v.get("libelle", "") or ""),
             bool(v.get("prenom", False)), bool(v.get("cumulable", False)),
-            str(v.get("calendrier", "") or "")) for k, v in rules.items()}
+            str(v.get("calendrier", "") or ""), bool(v.get("journee", False)),
+            _hhmm(v.get("debut")), _hhmm(v.get("fin"))) for k, v in rules.items()}
     return replace(base, **kw)
+
+
+def _hhmm(v) -> str:
+    """Heure « HH:MM » valide, sinon chaîne vide."""
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*", str(v or ""))
+    if not m or int(m[1]) > 23 or int(m[2]) > 59:
+        return ""
+    return f"{int(m[1]):02d}:{m[2]}"
 
 
 def canon(s: str) -> str:

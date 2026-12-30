@@ -2,6 +2,7 @@
 
 ## À venir
 
+- Règles : trois nouveaux réglages de saisie, **heure de début**, **heure de fin** (avant le début = le lendemain) et **toute la journée**, dans le panneau et dans « Configurer ». Sans réglage, les horaires restent déduits du calendrier.
 - Carte de saisie : sur un jour déjà occupé, le message au premier appui propose de toucher à nouveau pour remplacer le code, au lieu de ressembler à un refus.
 
 ## 1.3.0-beta10
