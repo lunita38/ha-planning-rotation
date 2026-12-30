@@ -204,21 +204,23 @@ class RotationSaisieCard extends HTMLElement {
     const isName = (e) => e.summary.length <= 18 && e.summary.split(/[\s\/]+/).filter(Boolean).length <= 2 && !/\d/.test(e.summary);
     const names = rule && rule.prenom ? nonCodes.filter((e) => isName(e)) : [];
     const otherDescs = nonCodes.filter((e) => !names.includes(e));
-    const others = evs.filter((e) => e.kind !== "ferie" && !this._isCode(e) && !names.includes(e) && !(e.kind === "annexe" && this._rule(e.summary)));
+    const autres = evs.filter((e) => e.kind !== "ferie" && !this._isCode(e) && !names.includes(e) && !(e.kind === "annexe" && this._rule(e.summary)));
+    // un titre inconnu en journée entière est une note, pas un événement à case pleine
+    const notes = autres.filter((e) => e.all_day), others = autres.filter((e) => !e.all_day);
     const needs = !!(rule && rule.prenom);
     const mate = names.map((e) => e.summary).join(" / ");
     if (main && !sub) {
       if (up(main) === "CME") sub = this._hm(main);
       else if (evs.some((e) => e.kind === "reunion") && rule && rule.famille === "autre") sub = evs.filter((e) => e.kind === "reunion").slice(0, 2).map((e) => this._hm(e)).join(" / ");
     }
-    if (main && !sub && otherDescs.length && up(main) !== "CME") sub = otherDescs[0].summary;
+    if (main && !sub && up(main) !== "CME") { const n0 = otherDescs[0] || notes[0]; if (n0) sub = n0.summary; }
     const hasCme = !!cme && !!main && up(main) !== "CME";
     if (hasCme) sub = (sub ? sub + " · " : "") + "CME " + this._hm(cme);
     const band = (this._bands && this._bands[k]) || "";
     const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
     const dt = parse(k);
     return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
-      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", others, main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
+      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", others, note: notes.map((e) => e.summary).join(" · "), main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
       extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
   }
   _cellHtml(d, idx, days) {
@@ -264,7 +266,7 @@ class RotationSaisieCard extends HTMLElement {
       let bg = "color-mix(in srgb,var(--primary-text-color) 4%,transparent)", bd = "1.5px solid color-mix(in srgb,var(--primary-text-color) 30%,transparent)";
       if (d.ferie) { bg = `color-mix(in srgb,${GOLD} 20%,transparent)`; bd = `2px solid color-mix(in srgb,${GOLD} 75%,transparent)`; }
       else if (d.we) { bg = `color-mix(in srgb,${WE} 14%,transparent)`; bd = `1.5px solid color-mix(in srgb,${WE} 55%,transparent)`; }
-      const lab = `<div class="rest"><span>${d.ferie ? "férié" : "repos"}</span>${d.ferie ? `<small>${esc(d.ferie)}</small>` : ""}${d.today ? auj : ""}</div>`;
+      const lab = `<div class="rest"><span>${d.ferie ? "férié" : "repos"}</span>${d.ferie ? `<small>${esc(d.ferie)}</small>` : ""}${d.note ? `<small class="nt">${esc(d.note)}</small>` : ""}${d.today ? auj : ""}</div>`;
       return wrap(`${head("plain", q)}${lab}`, `border-radius:12px;background:${bg};border:${bd}`);
     }
     const g = d.main, p = this._pal(g);

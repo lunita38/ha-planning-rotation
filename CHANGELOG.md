@@ -2,6 +2,8 @@
 
 ## À venir
 
+- Carte de saisie : un titre inconnu en journée entière est une note (petit texte dans la case, sous le code ou sous « repos »), plus une case pleine.
+
 - Saisie rapide : un second appui sur un jour dans les 2 secondes remplace le code qui vient d'y être posé (au lieu de l'ajouter ou de le refuser).
 
 - Carte de saisie : les événements qui ne sont pas des codes (réunions, rendez-vous…) s'affichent avec la couleur de leur calendrier (couleur automatique par calendrier). Panneau, onglet Calendriers : un sélecteur de couleur par calendrier ; cette couleur s'applique aussi aux codes dont la règle n'a pas de couleur.
