@@ -92,6 +92,21 @@ _CAL_KEYS = {"gardes": CONF_GARDES, "reunions": CONF_REUNIONS, "annexe": CONF_AN
 _REGLAGES = ("ferie_h", "ferie_weekend", "theo_h", "roll_max_h", "week_max_h", "max_h", "night_from", "night_to")
 
 
+_PALETTE_CAL = ["#4f8cff", "#26a69a", "#ab47bc", "#ef6c00", "#7cb342", "#5c6bc0", "#d81b60", "#00acc1"]
+
+
+def _couleurs_cal(coord) -> dict:
+    """Couleur de chaque calendrier : choisie dans le panneau, sinon automatique."""
+    c = coord._conf
+    cals: list[str] = []
+    for k in (CONF_GARDES, CONF_REUNIONS, CONF_ANNEXE, CONF_FERIES):
+        for e in c.get(k) or []:
+            if e not in cals:
+                cals.append(e)
+    perso = {k: v for k, v in (c.get("couleurs_cal") or {}).items() if isinstance(v, str) and v}
+    return {e: perso.get(e) or _PALETTE_CAL[i % len(_PALETTE_CAL)] for i, e in enumerate(cals)}
+
+
 def _config(coord) -> dict:
     conf = coord._conf
     base = asdict(engine.Settings())
@@ -101,6 +116,7 @@ def _config(coord) -> dict:
         regles = {k: asdict(v) for k, v in engine.DEFAULT_RULES.items()}
     full = {k: {**asdict(engine.Rule()), **v} for k, v in regles.items()}
     return {"regles": full, "reglages": reglages, "prenoms": list(conf.get("prenoms") or []),
+            "couleurs_cal": _couleurs_cal(coord),
             "calendriers": {k: list(conf.get(c) or []) for k, c in _CAL_KEYS.items()}}
 
 
@@ -119,7 +135,8 @@ async def ws_config_get(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "rotation/config_set",
     vol.Optional("regles"): dict, vol.Optional("reglages"): dict,
-    vol.Optional("calendriers"): dict, vol.Optional("prenoms"): [str]})
+    vol.Optional("calendriers"): dict, vol.Optional("prenoms"): [str],
+    vol.Optional("couleurs_cal"): dict})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_config_set(hass, connection, msg):
@@ -147,6 +164,9 @@ async def ws_config_set(hass, connection, msg):
         if not (opts.get(CONF_GARDES) or coord._conf.get(CONF_GARDES)):
             connection.send_error(msg["id"], "invalid_format", "Il faut au moins un calendrier de gardes.")
             return
+    if "couleurs_cal" in msg:
+        opts["couleurs_cal"] = {str(k): str(v) for k, v in msg["couleurs_cal"].items()
+                                if re.fullmatch(r"#[0-9A-Fa-f]{6}", str(v))}
     if "prenoms" in msg:
         opts["prenoms"] = sorted({p.strip() for p in msg["prenoms"] if p.strip()})
     hass.config_entries.async_update_entry(coord.entry, options=opts)
@@ -203,11 +223,7 @@ async def ws_saisie_data(hass, connection, msg):
         noms[cal] = (s.name if s else cal)
     cal_groupes = {"gardes": coord._conf.get(CONF_GARDES) or [], "reunions": coord._conf.get(CONF_REUNIONS) or [],
                    "annexe": coord._conf.get(CONF_ANNEXE) or []}
-    palette = ["#4f8cff", "#26a69a", "#ab47bc", "#ef6c00", "#7cb342", "#5c6bc0", "#d81b60", "#00acc1"]
-    couleurs, perso = {}, dict(coord._conf.get("couleurs_cal") or {})
-    for i, cal in enumerate([c for g in cal_groupes.values() for c in g]):
-        couleurs.setdefault(cal, palette[i % len(palette)])
-    couleurs.update({k: v for k, v in perso.items() if isinstance(v, str)})
+    couleurs = _couleurs_cal(coord)
     connection.send_result(msg["id"], {"events": events, "regles": cfg["regles"], "prenoms": cfg["prenoms"], "couleurs": couleurs,
                                        "manque": manque, "calendriers": cal_groupes, "noms": noms})
 

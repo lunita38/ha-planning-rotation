@@ -61,12 +61,12 @@ class RotationSaisieCard extends HTMLElement {
     return k ? { key: k, ...this._data.regles[k] } : null;
   }
   _calColor(cal) { return (this._data.couleurs && this._data.couleurs[cal]) || "#78909c"; }
-  _color(summary, kind) {
+  _color(summary, kind, cal) {
     const r = this._rule(summary);
     if (r && r.couleur === "n") return "var(--primary-text-color)";
     if (r && r.couleur) return r.couleur;
-    if (r) return FAM[r.famille] || FAM.garde;
-    return kind === "ferie" ? "#e53935" : kind === "reunion" ? FAM.autre : kind === "annexe" ? FAM.annexe : "#78909c";
+    if (r) return this._calColor(cal || r.calendrier || (this._data.calendriers.gardes || [])[0]);
+    return kind === "ferie" ? "#e53935" : this._calColor(cal);
   }
   _isPrenom(e) { return e.prenom_ok && e.all_day && !this._rule(e.summary); }
   _palette() {
@@ -138,7 +138,7 @@ class RotationSaisieCard extends HTMLElement {
     if (c === "n") return { neutral: true };
     if (c && c[0] === "#") return { hex: c };
     if (/^\[/.test(e.summary || "")) return { hex: "#D81B60" };
-    return { hex: "#9E9E9E" };
+    return { hex: this._calColor(e.cal) };
   }
   _computeBands() {
     const keys = [];
@@ -295,7 +295,7 @@ class RotationSaisieCard extends HTMLElement {
       body += `<div class="lst">` + (evs.length ? evs.map((e) => {
         const heures = e.all_day ? "journée" : `${hm(e.start)}–${hm(e.end)}`;
         const nom = esc(d.noms[e.cal] || e.cal);
-        return `<div class="item"><span class="ev big" style="--c:${esc(this._color(e.summary, e.kind))}">${esc(e.summary)}</span>
+        return `<div class="item"><span class="ev big" style="--c:${esc(this._color(e.summary, e.kind, e.cal))}">${esc(e.summary)}</span>
           <span class="sub">${heures} · ${nom}${e.editable ? "" : " · lecture seule"}</span>
           ${e.editable ? `<button class="ic" data-edit="${evs.indexOf(e)}">✎</button><button class="ic" data-del="${evs.indexOf(e)}">🗑</button>` : ""}</div>`;
       }).join("") : `<div class="sub">Aucun événement.</div>`) + `</div>`;

@@ -2,7 +2,7 @@
 
 ## À venir
 
-- Carte de saisie : les événements qui ne sont pas des codes (réunions, rendez-vous…) s'affichent avec la couleur de leur calendrier (couleur automatique par calendrier, modifiable par l'option `couleurs_cal`).
+- Carte de saisie : les événements qui ne sont pas des codes (réunions, rendez-vous…) s'affichent avec la couleur de leur calendrier (couleur automatique par calendrier). Panneau, onglet Calendriers : un sélecteur de couleur par calendrier ; cette couleur s'applique aussi aux codes dont la règle n'a pas de couleur.
 - Correctif : une règle à joker (ex. `{*`) ne s'applique plus à tous les titres inconnus (jours entiers hachurés à tort).
 
 ## 1.3.0-beta9
