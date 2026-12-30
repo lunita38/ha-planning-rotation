@@ -1,6 +1,6 @@
 # Changelog
 
-## À venir
+## 1.3.0-beta6
 
 - Règles : trois nouveaux réglages dans « Configurer » : **prénom obligatoire** (saisie), **cumulable** avec un autre code le même jour, et **calendrier d'écriture** du code (vide = calendrier de saisie par défaut).
 - Services de saisie : `rotation.saisir` (jour, code, prénom et horaires facultatifs : horaires déduits du calendrier, un code par jour sauf cumulables), `rotation.vider_jour` (gomme) et `rotation.definir_prenom`. Écrit dans le calendrier de la règle ou, à défaut, le premier calendrier de gardes. Carte de saisie à venir.
