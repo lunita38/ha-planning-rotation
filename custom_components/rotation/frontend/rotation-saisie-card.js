@@ -19,14 +19,14 @@ class RotationSaisieCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._start = monday(new Date());
-    this._weeks = 5;
+    this._weeks = 4;
     this._data = null;
     this._active = null; // {type: "code", code} | {type: "gomme"}
     this._sheet = null;
     this._toast = "";
     this._busy = false;
   }
-  setConfig(config) { this._config = config || {}; this._weeks = Math.min(Math.max(+this._config.semaines || 5, 3), 9); }
+  setConfig(config) { this._config = config || {}; this._weeks = Math.min(Math.max(+this._config.semaines || 4, 3), 9); }
   getCardSize() { return 8; }
   static getStubConfig() { return {}; }
   set hass(h) { const first = !this._hass; this._hass = h; if (first) this._load(); }
@@ -96,14 +96,17 @@ class RotationSaisieCard extends HTMLElement {
     const today = iso(new Date());
     const mois = addDays(this._start, 14).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
     const pal = this._palette();
+    const act = this._active;
+    const chipHtml = (k) => {
+      const c = this._color(k), neutral = c.startsWith("var(");
+      let fg = "#fff";
+      if (neutral) fg = "var(--card-background-color)";
+      else if (c[0] === "#") { const n = parseInt(c.slice(1), 16); fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff"; }
+      return `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="background:${esc(c)};color:${fg}">${esc(d.regles[k].libelle || k)}</button>`;
+    };
     let h = `<style>${this._css()}</style><ha-card>
-      <div class="head"><button class="ic" data-a="prev">‹</button><div class="ttl">${esc(mois)}<small>${this._weeks} semaines</small></div>
-        <button class="ic" data-a="next">›</button><button class="chip" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
-      <div class="pal">
-        <button class="chip gomme ${this._active && this._active.type === "gomme" ? "on" : ""}" data-a="gomme"><ha-icon icon="mdi:eraser"></ha-icon> Gomme</button>
-        ${pal.map((k) => `<button class="chip ${this._active && this._active.code === k ? "on" : ""}" data-code="${esc(k)}" style="--c:${esc(this._color(k))}"><i></i>${esc(d.regles[k].libelle || k)}</button>`).join("")}
-      </div>
-      ${this._active ? `<div class="mode">${this._active.type === "gomme" ? "Gomme : touche un jour pour le vider" : `Saisie rapide « ${esc(this._active.code)} » : touche les jours`} <button class="chip" data-a="stop">Terminer</button></div>` : ""}
+      <div class="head"><button class="ic" data-a="prev">‹</button><div class="ttl">${esc(mois)}</div>
+        <button class="ic" data-a="next">›</button><button class="chip sm" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
       <div class="grid">${this._headHtml(today)}`;
     this._bands = this._computeBands();
     const days = [];
@@ -111,7 +114,10 @@ class RotationSaisieCard extends HTMLElement {
     for (let w = 0; w < this._weeks; w++) {
       h += `<div class="row">${days.slice(w * 7, w * 7 + 7).map((d, i) => this._cellHtml(d, w * 7 + i, days)).join("")}</div>`;
     }
-    h += `</div>${this._toast ? `<div class="toast">${esc(this._toast)}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
+    h += `</div><div class="tools">
+      <button class="gom ${act && act.type === "gomme" ? "on" : ""}" data-a="gomme" title="Vider un jour"><ha-icon icon="mdi:eraser"></ha-icon>Gomme</button>
+      ${act ? `<button class="stopb" data-a="stop">✕ Terminer</button>` : '<span class="tip">Touche un code, puis les jours</span>'}
+    </div><div class="pal2">${pal.map(chipHtml).join("")}</div>${this._toast ? `<div class="toast">${esc(this._toast)}</div>` : ""}${this._busy ? '<div class="busy">Enregistrement…</div>' : ""}`;
     h += this._sheetHtml() + `</ha-card>`;
     root.innerHTML = h;
     this._bind();
@@ -342,7 +348,7 @@ class RotationSaisieCard extends HTMLElement {
   _css() {
     return `:host{display:block}
     ha-card{display:block;padding:8px 6px 10px;position:relative;overflow:hidden}.pad{padding:16px}
-    .head{display:flex;align-items:center;gap:6px;padding:2px 4px 6px}.ttl{flex:1;font-weight:600;text-transform:capitalize;line-height:1.1}.ttl small{display:block;font-weight:400;opacity:.6;font-size:11px;text-transform:none}
+    .head{display:flex;align-items:center;gap:6px;padding:2px 4px 6px}.ttl{flex:1;font-weight:600;text-transform:capitalize;line-height:1.1}
     button{font:inherit;color:inherit;cursor:pointer}
     .ic{background:none;border:0;font-size:22px;padding:2px 8px;line-height:1}
     .plus{width:36px;height:36px;border-radius:50%;border:0;background:var(--primary-color);color:#fff;font-size:22px;line-height:1}
@@ -367,6 +373,14 @@ class RotationSaisieCard extends HTMLElement {
     .mate.miss{background:#fb8c00;color:#fff}
     .qq{margin-left:auto;background:#fb8c00;color:#fff;border-radius:50%;width:15px;height:15px;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
     .ev{display:block;background:color-mix(in srgb,var(--c) 30%,transparent);border-left:3px solid var(--c);border-radius:4px;font-size:10px;line-height:1.25;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ev.big{display:inline-block;font-size:13px;padding:2px 6px;max-width:100%}
+    .chip.sm{padding:3px 9px;font-size:12px}.head{padding:0 2px 4px}.ic{font-size:20px;padding:0 8px}.plus{width:30px;height:30px;font-size:19px}
+    .tools{display:flex;align-items:center;gap:8px;padding:6px 4px 2px}
+    .gom{display:inline-flex;align-items:center;gap:4px;border:2px dashed #e53935;background:color-mix(in srgb,#e53935 12%,transparent);color:#e53935;border-radius:8px;padding:4px 10px;font-weight:700;font-size:12.5px}
+    .gom ha-icon{--mdc-icon-size:17px}.gom.on{background:#e53935;color:#fff;border-style:solid}
+    .stopb{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:700}.tip{font-size:11.5px;opacity:.6}
+    .pal2{display:flex;flex-wrap:wrap;gap:5px;padding:4px 4px 2px}
+    .sol{border:0;border-radius:13px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
+    .sol.on{box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color);transform:scale(1.04)}
     .toast{margin:6px 4px 0;padding:6px 10px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
     .busy{position:absolute;inset:0;background:color-mix(in srgb,var(--card-background-color) 60%,transparent);display:flex;align-items:center;justify-content:center;font-weight:600}
     .back{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:2}
