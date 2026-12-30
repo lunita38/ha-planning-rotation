@@ -52,6 +52,10 @@ def _rule_schema(d: dict, with_code: bool = False) -> vol.Schema:
                                       mode=selector.SelectSelectorMode.LIST))
     fields[vol.Optional("groupe", description={"suggested_value": d.get("groupe", "")})] = str
     fields[vol.Optional("libelle", description={"suggested_value": d.get("libelle", "")})] = str
+    fields[vol.Required("prenom", default=bool(d.get("prenom", False)))] = selector.BooleanSelector()
+    fields[vol.Required("cumulable", default=bool(d.get("cumulable", False)))] = selector.BooleanSelector()
+    fields[vol.Optional("calendrier", description={"suggested_value": d.get("calendrier", "")})] = selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="calendar"))
     return vol.Schema(fields)
 
 
@@ -59,7 +63,9 @@ def _clean_rule(u: dict) -> dict:
     return {"mode": u["mode"], "heures": float(u["heures"]), "prime": bool(u["prime"]), "famille": u["famille"],
             "couleur": str(u.get("couleur") or "").strip(),
             "role": "" if u.get("role") in (None, "aucun") else u["role"],
-            "groupe": str(u.get("groupe") or "").strip(), "libelle": str(u.get("libelle") or "").strip()}
+            "groupe": str(u.get("groupe") or "").strip(), "libelle": str(u.get("libelle") or "").strip(),
+            "prenom": bool(u.get("prenom")), "cumulable": bool(u.get("cumulable")),
+            "calendrier": str(u.get("calendrier") or "").strip()}
 
 
 class RotationFlow(config_entries.ConfigFlow, domain=DOMAIN):

@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
 
+
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from . import recopie, websocket_api
+from . import engine, recopie, saisie, websocket_api
+from .const import CONF_GARDES
 from .coordinator import RotationCoordinator
 
 PLATFORMS = ["sensor", "binary_sensor"]
@@ -144,8 +146,146 @@ async def _async_recopier(call: ServiceCall) -> dict:
             "exemples": [brief(e) for e in p["a_creer"][:20]]}
 
 
+# ---------------------------------------------------------------- saisie
+
+def _coordinator(hass: HomeAssistant):
+    coords = hass.data.get("rotation") or {}
+    if not coords:
+        raise HomeAssistantError("Rotation n'est pas configurée.")
+    return next(iter(coords.values()))
+
+
+def _jour_entier(e: dict) -> bool:
+    """Journée entière, y compris stockée minuit-minuit."""
+    return not isinstance(recopie.normalize(e)["start"], datetime)
+
+
+def _classer(jour_events: list[dict], regles: dict) -> tuple[list[dict], list[dict]]:
+    """Sépare les événements d'un jour en (codes connus, prénoms)."""
+    codes, prenoms = [], []
+    for e in jour_events:
+        k = e.get("summary") or ""
+        r = regles.get(engine.canon(k)) or next(
+            (v for kk, v in regles.items() if kk.endswith("*") and engine.canon(k).startswith(kk[:-1])), None)
+        if r is not None:
+            codes.append(e)
+        elif _jour_entier(e) and k.strip():
+            prenoms.append(e)
+    return codes, prenoms
+
+
+async def _jour(hass, coord, jour: date) -> tuple[list[dict], dict]:
+    """Événements du jour dans les calendriers de gardes, avec leur calendrier d'origine."""
+    ids = (coord._conf.get(CONF_GARDES) or [])
+    out = []
+    for cal in ids:
+        for e in await _fetch_with_uid(hass, cal, jour, jour):
+            if recopie._day(recopie.normalize(e)["start"]) != jour:
+                continue  # événement commencé la veille (nuit)
+            out.append({**e, "calendrier": cal})
+    return out, coord.settings.rules
+
+
+async def _creer(hass, cal: str, e: dict) -> None:
+    await hass.services.async_call("calendar", "create_event", _create_fields(cal, e), blocking=True)
+
+
+async def _async_saisir(call: ServiceCall) -> dict:
+    hass, d = call.hass, call.data
+    coord = _coordinator(hass)
+    st = coord.settings
+    jour, code = d["jour"], d["code"].strip()
+    regle = st.rule_for(engine.canon(code), code)
+    if regle is None:
+        raise HomeAssistantError(f"Code inconnu : « {code} » (déclare-le dans Configurer).")
+    ids = coord._conf.get(CONF_GARDES) or []
+    cible = regle.calendrier or (ids[0] if ids else None)
+    if not cible:
+        raise HomeAssistantError("Aucun calendrier de gardes configuré.")
+    events, regles = await _jour(hass, coord, jour)
+    codes, prenoms = _classer(events, regles)
+    err = saisie.verifier_ajout([e["summary"] for e in codes], code, regles, engine.canon)
+    if err:
+        raise HomeAssistantError(err)
+    # horaires : donnés, sinon déduits de l'historique du calendrier cible
+    if d.get("debut") and d.get("fin"):
+        deb, fin = d["debut"], d["fin"]
+        ev = {"summary": code, "start": datetime.combine(jour, deb, dt_util.DEFAULT_TIME_ZONE),
+              "end": datetime.combine(jour, deb, dt_util.DEFAULT_TIME_ZONE)}
+        ev["end"] = datetime.combine(jour, fin, dt_util.DEFAULT_TIME_ZONE)
+        if fin <= deb:
+            ev["end"] += timedelta(days=1)
+    else:
+        hist = await _fetch(hass, cible, jour - timedelta(days=365), jour)
+        h = saisie.deduire_horaires(hist, engine.canon(code), engine.canon)
+        if h:
+            debut, duree = h
+            s0 = datetime.combine(jour, debut, dt_util.DEFAULT_TIME_ZONE)
+            ev = {"summary": code, "start": s0, "end": s0 + duree}
+        elif any(engine.canon(x.get("summary") or "") == engine.canon(code) for x in hist):
+            ev = {"summary": code, "start": jour, "end": jour + timedelta(days=1)}
+        else:
+            raise HomeAssistantError(f"Horaires inconnus pour « {code} » : donne début et fin.")
+    await _creer(hass, cible, ev)
+    prenom_ajoute = None
+    if d.get("prenom"):
+        if not prenoms:
+            await _creer(hass, ids[0] if ids else cible, {
+                "summary": d["prenom"], "description": d["prenom"], "start": jour, "end": jour + timedelta(days=1)})
+            prenom_ajoute = d["prenom"]
+    manque = saisie.prenom_manquant([e["summary"] for e in codes] + [code], [p["summary"] for p in prenoms]
+                                    + ([d["prenom"]] if d.get("prenom") else []), regles, engine.canon)
+    await coord.async_request_refresh()
+    return {"cree": code, "calendrier": cible, "debut": _iso(ev["start"]), "fin": _iso(ev["end"]),
+            "prenom_ajoute": prenom_ajoute, "prenom_manquant": manque}
+
+
+async def _async_vider_jour(call: ServiceCall) -> dict:
+    """Gomme : supprime tous les événements du jour dans les calendriers de gardes."""
+    hass, d = call.hass, call.data
+    coord = _coordinator(hass)
+    events, _ = await _jour(hass, coord, d["jour"])
+    n = 0
+    for e in events:
+        if not e.get("uid"):
+            continue
+        await _calendar_entity(hass, e["calendrier"]).async_delete_event(e["uid"], e.get("recurrence_id"))
+        n += 1
+    await coord.async_request_refresh()
+    return {"supprimes": n}
+
+
+async def _async_prenom(call: ServiceCall) -> dict:
+    hass, d = call.hass, call.data
+    coord = _coordinator(hass)
+    events, regles = await _jour(hass, coord, d["jour"])
+    _codes, prenoms = _classer(events, regles)
+    for p in prenoms:
+        if p.get("uid"):
+            await _calendar_entity(hass, p["calendrier"]).async_delete_event(p["uid"], p.get("recurrence_id"))
+    ids = coord._conf.get(CONF_GARDES) or []
+    if d["prenom"].strip():
+        await _creer(hass, ids[0], {"summary": d["prenom"].strip(), "description": d["prenom"].strip(),
+                                    "start": d["jour"], "end": d["jour"] + timedelta(days=1)})
+    await coord.async_request_refresh()
+    return {"prenom": d["prenom"].strip(), "remplace": len(prenoms)}
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     websocket_api.async_register(hass)
+    if not hass.services.has_service("rotation", "saisir"):
+        jour = {vol.Required("jour"): vol.Coerce(date.fromisoformat)}
+        hass.services.async_register(
+            "rotation", "saisir", _async_saisir, supports_response=SupportsResponse.OPTIONAL,
+            schema=vol.Schema({**jour, vol.Required("code"): str, vol.Optional("prenom"): str,
+                               vol.Optional("debut"): vol.Coerce(time.fromisoformat),
+                               vol.Optional("fin"): vol.Coerce(time.fromisoformat)}))
+        hass.services.async_register(
+            "rotation", "vider_jour", _async_vider_jour, supports_response=SupportsResponse.OPTIONAL,
+            schema=vol.Schema(jour))
+        hass.services.async_register(
+            "rotation", "definir_prenom", _async_prenom, supports_response=SupportsResponse.OPTIONAL,
+            schema=vol.Schema({**jour, vol.Required("prenom"): str}))
     if not hass.services.has_service("rotation", "deplacer_codes"):
         hass.services.async_register(
             "rotation", "deplacer_codes", _async_deplacer,

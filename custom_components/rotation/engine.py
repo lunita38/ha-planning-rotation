@@ -44,6 +44,9 @@ class Rule:
     role: str = ""      # court = forfait compté à part ; conge / arret = bande de la grille ; accole = repos collé aux congés
     groupe: str = ""    # regroupement dans les totaux de l'année (ex. « Nuits »)
     libelle: str = ""   # nom affiché dans les types (sinon le code)
+    prenom: bool = False     # saisie : le prénom de la collègue est obligatoire pour ce code
+    cumulable: bool = False  # saisie : peut s'ajouter à un autre code le même jour
+    calendrier: str = ""     # saisie : calendrier où écrire ce code (vide = calendrier de saisie des gardes)
 
 
 # Une clé qui finit par « * » est un préfixe (« ARRET* » vaut pour « ARRET 1 », « ARRET 2 »…).
@@ -90,7 +93,9 @@ def settings_from_dict(d: dict | None) -> Settings:
             v.get("famille", "garde") if v.get("famille") in FAMILLES else "garde",
             str(v.get("couleur", "") or ""),
             v.get("role", "") if v.get("role", "") in ROLES else "",
-            str(v.get("groupe", "") or ""), str(v.get("libelle", "") or "")) for k, v in rules.items()}
+            str(v.get("groupe", "") or ""), str(v.get("libelle", "") or ""),
+            bool(v.get("prenom", False)), bool(v.get("cumulable", False)),
+            str(v.get("calendrier", "") or "")) for k, v in rules.items()}
     return replace(base, **kw)
 
 

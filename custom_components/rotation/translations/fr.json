@@ -80,7 +80,10 @@
           "couleur": "Couleur (#RRGGBB, facultatif)",
           "role": "Rôle particulier",
           "groupe": "Groupe dans l'année (facultatif)",
-          "libelle": "Nom affiché (facultatif)"
+          "libelle": "Nom affiché (facultatif)",
+          "prenom": "Prénom de la collègue obligatoire",
+          "cumulable": "Cumulable avec un autre code le même jour",
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
         },
         "data_description": {
           "code": "Titre exact de l'événement dans le calendrier, sans tenir compte des majuscules. Un code qui finit par * vaut pour tous ceux qui commencent ainsi.",
@@ -91,7 +94,10 @@
           "couleur": "Couleur de l'événement dans les cartes, au format #RRGGBB. Vide = couleur par défaut de la famille.",
           "role": "Aucun pour un code ordinaire. À part : forfait affiché sur sa propre ligne. Congé : bande de congé de la grille et total des congés. Arrêt : bande d'arrêt et total des arrêts. Repos collé : repos rattaché aux congés voisins.",
           "groupe": "Nom du groupe où les gardes de ce code sont additionnées dans les types de l'année (par exemple « Nuits »). Vide = une ligne par code.",
-          "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même."
+          "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même.",
+          "prenom": "Prénom de la collègue obligatoire",
+          "cumulable": "Cumulable avec un autre code le même jour",
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
         }
       },
       "regle_modifier": {
@@ -110,7 +116,10 @@
           "couleur": "Couleur (#RRGGBB, facultatif)",
           "role": "Rôle particulier",
           "groupe": "Groupe dans l'année (facultatif)",
-          "libelle": "Nom affiché (facultatif)"
+          "libelle": "Nom affiché (facultatif)",
+          "prenom": "Prénom de la collègue obligatoire",
+          "cumulable": "Cumulable avec un autre code le même jour",
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
         },
         "data_description": {
           "mode": "Durée : les heures sont celles de l'événement. Forfait : un nombre d'heures fixe par jour. Aucune heure : l'événement est affiché mais ne compte pas. Ignoré : comme s'il n'existait pas.",
@@ -120,7 +129,10 @@
           "couleur": "Couleur de l'événement dans les cartes, au format #RRGGBB. Vide = couleur par défaut de la famille.",
           "role": "Aucun pour un code ordinaire. À part : forfait affiché sur sa propre ligne. Congé : bande de congé de la grille et total des congés. Arrêt : bande d'arrêt et total des arrêts. Repos collé : repos rattaché aux congés voisins.",
           "groupe": "Nom du groupe où les gardes de ce code sont additionnées dans les types de l'année (par exemple « Nuits »). Vide = une ligne par code.",
-          "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même."
+          "libelle": "Nom affiché dans les types à la place du code. Vide = le code lui-même.",
+          "prenom": "Prénom de la collègue obligatoire",
+          "cumulable": "Cumulable avec un autre code le même jour",
+          "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)"
         }
       },
       "regle_supprimer": {
@@ -227,6 +239,56 @@
         "ecrire": {
           "name": "Écrire",
           "description": "Désactivé : rapport seulement."
+        }
+      }
+    },
+    "saisir": {
+      "name": "Saisir une garde",
+      "description": "Ajoute un code sur un jour (un code par jour sauf cumulables ; horaires déduits du calendrier si absents ; prénom optionnel).",
+      "fields": {
+        "jour": {
+          "name": "Jour",
+          "description": "Jour concerné."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Code de la règle (ex. SDN 20h)."
+        },
+        "prenom": {
+          "name": "Prénom",
+          "description": "Prénom de la collègue (créé si absent ce jour)."
+        },
+        "debut": {
+          "name": "Début",
+          "description": "Facultatif : sinon déduit."
+        },
+        "fin": {
+          "name": "Fin",
+          "description": "Facultatif : sinon déduit."
+        }
+      }
+    },
+    "vider_jour": {
+      "name": "Vider un jour",
+      "description": "Gomme : supprime tous les événements du jour dans les calendriers de gardes.",
+      "fields": {
+        "jour": {
+          "name": "Jour",
+          "description": "Jour à vider."
+        }
+      }
+    },
+    "definir_prenom": {
+      "name": "Définir le prénom de la collègue",
+      "description": "Remplace le prénom du jour (vide = l'enlever).",
+      "fields": {
+        "jour": {
+          "name": "Jour",
+          "description": "Jour concerné."
+        },
+        "prenom": {
+          "name": "Prénom",
+          "description": "Prénom."
         }
       }
     }
