@@ -307,7 +307,8 @@ class RotationSaisieCard extends HTMLElement {
     const isName = (e) => e.summary.length <= 18 && e.summary.split(/[\s\/]+/).filter(Boolean).length <= 2 && !/\d/.test(e.summary);
     const names = rule && rule.prenom ? nonCodes.filter((e) => isName(e)) : [];
     const otherDescs = nonCodes.filter((e) => !names.includes(e));
-    const autres = evs.filter((e) => e.kind !== "ferie" && !this._isCode(e) && !names.includes(e) && !(e.kind === "annexe" && this._rule(e.summary)));
+    // un événement d'un calendrier de réunions n'est jamais un code, même s'il dure plus d'une heure
+    const autres = evs.filter((e) => e.kind !== "ferie" && !(e.kind === "garde" && this._isCode(e)) && !names.includes(e) && !(e.kind === "annexe" && this._rule(e.summary)));
     // un titre inconnu en journée entière est une note, pas un événement à case pleine
     const notes = autres.filter((e) => e.all_day), others = autres.filter((e) => !e.all_day);
     const needs = !!(rule && rule.prenom);
@@ -341,7 +342,7 @@ class RotationSaisieCard extends HTMLElement {
     if (d.ferie) sh.push(`inset 0 0 0 ${d.today ? 7 : 2}px ${GOLD}`);
     if (this._active && this._active.type === "move" && this._active.src === d.key) sh.push("inset 0 0 0 4px #e65100");
     const base = `box-shadow:${sh.join(",") || "none"};`;
-    const num = (mode) => d.ferie ? `<span class="np" style="background:${GOLD};color:#14171c">★ ${d.num}</span>`
+    const num = (mode) => d.ferie ? `<span class="np" style="background:${GOLD};color:#14171c">${d.num === 1 ? "" : "★ "}${d.num}</span>`
       : d.today ? `<span class="np" style="background:var(--primary-color);color:#fff">${d.num}</span>`
       : d.we ? `<span class="np" style="background:${mode === "solid" ? "rgba(0,0,0,.34)" : WE};color:#fff">${d.num}</span>`
       : `<span class="nn">${d.num}</span>`;
@@ -536,7 +537,7 @@ class RotationSaisieCard extends HTMLElement {
     .tdy{display:inline-block;min-width:16px;padding:0 5px;border-radius:9px;background:var(--primary-color);color:#fff;font-size:10.5px;font-weight:800;line-height:16px}.row{margin-bottom:4px}
     .cell{position:relative;box-sizing:border-box;min-width:0;height:74px;overflow:hidden;padding:6px 4px 4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;white-space:normal;cursor:pointer}
     .hd{align-self:stretch;display:flex;justify-content:space-between;align-items:flex-start;gap:2px}
-    .np{padding:0 5px;border-radius:8px;font-size:9.5px;font-weight:800;line-height:14px;white-space:nowrap}.nn{font-size:9.5px;font-weight:700;line-height:14px;opacity:.85}.mo{font-size:7.5px;font-weight:800;line-height:14px;opacity:.85}
+    .np{padding:0 4px;border-radius:8px;font-size:9.5px;font-weight:800;line-height:14px;white-space:nowrap}.nn{font-size:9.5px;font-weight:700;line-height:14px;opacity:.85}.mo{font-size:7px;letter-spacing:-.2px;font-weight:800;line-height:14px;opacity:.85}
     .auj{padding:0 4px;border-radius:5px;background:var(--primary-color);color:#fff;font-size:7.5px;font-weight:800;line-height:11px;letter-spacing:.3px}
     .big{font-weight:800;line-height:1.05;text-align:center;overflow-wrap:anywhere}
     .sb{max-width:100%;font-size:8px;line-height:1.1;text-align:center;opacity:.92;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

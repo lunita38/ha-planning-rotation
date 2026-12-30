@@ -2,6 +2,7 @@
 
 ## À venir
 
+- Carte de saisie : un événement de plus d'une heure dans un calendrier de réunions n'était plus affiché dans la case (pris pour un code) : il apparaît maintenant en étiquette. Le 1er du mois, le libellé du mois ne déborde plus de la case (l'étoile du férié est retirée ce jour-là).
 - Carte de saisie : une pastille « +N » dans l'en-tête de la case signale les événements du jour qui n'y sont pas affichés ; ils sont dans le détail du jour.
 
 ## 1.3.0-beta11
