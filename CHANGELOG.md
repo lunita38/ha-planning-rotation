@@ -1,5 +1,10 @@
 # Changelog
 
+## À venir
+
+- Règles : trois nouveaux réglages dans « Configurer » : **prénom obligatoire** (saisie), **cumulable** avec un autre code le même jour, et **calendrier d'écriture** du code (vide = calendrier de saisie par défaut).
+- Logique de saisie (horaires déduits du calendrier, un code par jour sauf cumulables, prénom manquant), testée ; services et carte de saisie à venir.
+
 ## 1.3.0-beta5
 
 - Correctif recopie : une nuit qui traverse le changement d'heure (début en heure d'hiver, fin en heure d'été) faisait échouer la création (« same timezone »).
