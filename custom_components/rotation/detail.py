@@ -146,7 +146,7 @@ def month_detail(events: list[dict], first: str, last: str, settings: en.Setting
                         continue
                     if in_month(k) and fam in ("repos", "autre", "annexe"):
                         ty_add("repos" if fam == "annexe" else fam, _lab(up, rule), k, k)
-                    if rule is not None and (rule.role == "accole" or not (rule.famille == "repos" and rule.mode == "duree")):
+                    if rule is not None and not (rule.famille == "repos" and rule.mode == "duree"):
                         add_item(k, {"t": raw, "c": _col(up, fam, rule), "sub": "—"})
                 continue
             if not in_range(k0):
