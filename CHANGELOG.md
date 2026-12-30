@@ -1,5 +1,9 @@
 # Changelog
 
+## À venir
+
+- Carte de saisie : une pastille « +N » dans l'en-tête de la case signale les événements du jour qui n'y sont pas affichés ; ils sont dans le détail du jour.
+
 ## 1.3.0-beta11
 
 - Carte de saisie : outil **Déplacer** (comme la gomme) : touche un jour puis un autre pour y déplacer ses codes et prénom ; si le second est occupé, les deux sont échangés.

@@ -321,8 +321,16 @@ class RotationSaisieCard extends HTMLElement {
     if (hasCme) sub = (sub ? sub + " · " : "") + "CME " + this._hm(cme);
     const band = (this._bands && this._bands[k]) || "";
     const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
+    // événements de la journée qui n'apparaissent pas dans la case : on le signale par « +N »
+    const vus = new Set([main, hasCme ? cme : null, ...names].filter(Boolean));
+    if (main && up(main) !== "CME") { const n0 = otherDescs[0] || notes[0]; if (n0 && sub === n0.summary) vus.add(n0); }
+    if (!main) notes.forEach((e) => vus.add(e));
+    if (main && evs.some((e) => e.kind === "reunion") && rule && (up(main) === "REU" || rule.famille === "autre")) evs.filter((e) => e.kind === "reunion").slice(0, 2).forEach((e) => vus.add(e));
+    if (main && ann.length && ann.includes(main)) ann.slice(0, 2).forEach((e) => vus.add(e));
+    if (!main || !sub) others.slice(0, 2).forEach((e) => vus.add(e));
+    const hidden = evs.filter((e) => e.kind !== "ferie" && !vus.has(e)).length;
     const dt = parse(k);
-    return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
+    return { key: k, hidden, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
       ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", bandCode: (atEv ? atEv.summary : ((evs.find((e) => (this._rule(e.summary) || {}).role === "conge") || evs.find((e) => (this._rule(e.summary) || {}).role === "accole") || {}).summary || "")), others, note: notes.map((e) => e.summary).join(" · "), main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
       extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
   }
@@ -338,7 +346,8 @@ class RotationSaisieCard extends HTMLElement {
       : d.we ? `<span class="np" style="background:${mode === "solid" ? "rgba(0,0,0,.34)" : WE};color:#fff">${d.num}</span>`
       : `<span class="nn">${d.num}</span>`;
     const mois = d.num === 1 ? `<span class="mo">${["janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc"][d.mon]}</span>` : "";
-    const head = (mode, right) => `<div class="hd">${num(mode)}${right || mois}</div>`;
+    const more = d.hidden ? `<span class="more" title="Plus d'événements dans le détail du jour">+${d.hidden}</span>` : "";
+    const head = (mode, right) => `<div class="hd">${num(mode)}<span class="rt">${right || mois}${more}</span></div>`;
     const auj = '<div class="auj">AUJ.</div>';
     const sub = (t) => t ? `<div class="sb">${esc(t)}</div>` : (d.today ? auj : '<div style="min-height:11px"></div>');
     const op = d.past ? 0.62 : 1;
@@ -533,6 +542,7 @@ class RotationSaisieCard extends HTMLElement {
     .sb{max-width:100%;font-size:8px;line-height:1.1;text-align:center;opacity:.92;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .evc{font-size:8px;font-weight:700;line-height:1.15;border-radius:6px;padding:1px 4px;margin-top:1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
     .rest{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%}.rest span{font-size:10px;font-weight:700;line-height:1.1;color:var(--secondary-text-color)}.rest small{font-size:8px;line-height:1.1;text-align:center;color:var(--secondary-text-color);overflow-wrap:anywhere}
+    .rt{display:inline-flex;align-items:center;gap:3px}.more{min-width:16px;padding:0 4px;border-radius:8px;background:var(--primary-text-color);color:var(--card-background-color);font-size:9px;font-weight:800;line-height:14px;text-align:center;box-sizing:border-box}
     .cme{padding:0 3px;border-radius:5px;background:rgba(0,0,0,.28);color:#fff;font-size:8px;font-weight:800}
     .mate{max-width:100%;box-sizing:border-box;display:inline-flex;align-items:center;gap:2px;padding:0 4px;border-radius:7px;background:color-mix(in srgb,currentColor 22%,transparent);font-size:9.5px;font-weight:700;line-height:13px;white-space:nowrap;overflow:hidden}.mate ha-icon{--mdc-icon-size:11px}
     .mate.miss{background:#fb8c00;color:#fff}
