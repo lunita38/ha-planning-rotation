@@ -101,7 +101,7 @@ class RotationPanel extends HTMLElement {
       .btn{margin-top:12px;border-radius:12px;background:var(--primary-color);color:#fff;text-align:center;padding:12px;font-weight:600;cursor:pointer}
       .btn2{margin-top:8px;border-radius:12px;border:1px solid var(--divider-color);text-align:center;padding:10px;font-size:14px;cursor:pointer}
       .btn2.red{color:var(--error-color,#c0392b)}
-      .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border:1px solid var(--divider-color);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--card-background-color)}
+      .cc{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;vertical-align:middle;margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border:1px solid var(--divider-color);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--card-background-color)}
       .help{background:color-mix(in srgb,var(--primary-color) 10%,transparent);border-radius:12px;padding:9px 12px;font-size:13px;margin:0 0 8px}.hint{font-size:11px;color:var(--secondary-text-color);margin:3px 2px 0}.msg{margin:8px 2px;font-size:13px;color:var(--primary-color)}
     </style>
     <div class="wrap"><div class="ban">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div>
@@ -122,9 +122,9 @@ class RotationPanel extends HTMLElement {
 
   _cals() {
     const c = this._cfg, all = Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.")).sort();
-    return ROLES_CAL.map(([k, l]) => `<div class="grp">${l}</div><div class="chips">${(c.calendriers[k] || []).map((id) => `<span class="chip" data-rm="${k}|${id}">${esc(this._calName(id))} ✕</span>`).join("") || '<span class="sub">Aucun</span>'}</div>
+    return ROLES_CAL.map(([k, l]) => `<div class="grp">${l}</div><div class="chips">${(c.calendriers[k] || []).map((id) => `<span class="chip"><input type="color" class="cc" data-calcol="${id}" value="${esc((c.couleurs_cal || {})[id] || "#4f8cff")}"><span data-rm="${k}|${id}">${esc(this._calName(id))} ✕</span></span>`).join("") || '<span class="sub">Aucun</span>'}</div>
       <select data-addcal="${k}"><option value="">+ Ajouter un calendrier…</option>${all.filter((e) => !(c.calendriers[k] || []).includes(e)).map((e) => `<option value="${e}">${esc(this._calName(e))}</option>`).join("")}</select>`).join("")
-      + `<p class="sub">Le premier calendrier de « Gardes » reçoit la saisie par défaut ; une règle peut imposer un autre calendrier d'écriture (ACT-A et ACT-B → ANNEXE).</p>`;
+      + `<p class="sub">La pastille de couleur sert à afficher les événements sans code dans la carte de saisie, et les codes dont la règle n'a pas de couleur.</p><p class="sub">Le premier calendrier de « Gardes » reçoit la saisie par défaut ; une règle peut imposer un autre calendrier d'écriture (ACT-A et ACT-B → ANNEXE).</p>`;
   }
 
   _seuils() {
@@ -162,6 +162,7 @@ class RotationPanel extends HTMLElement {
     on("[data-close]", () => { this._edit = null; this._render(); });
     on("[data-ok]", () => this._okRule());
     on("[data-del]", () => { const regles = { ...this._cfg.regles }; delete regles[this._edit.code]; this._edit = null; this._save({ regles }, "Règle supprimée."); });
+    $("[data-calcol]").forEach((i) => i.addEventListener("change", () => this._save({ couleurs_cal: { ...(this._cfg.couleurs_cal || {}), [i.dataset.calcol]: i.value } }, "Couleur enregistrée.")));
     on("[data-rm]", (e) => { const [k, id] = e.dataset.rm.split("|"); const cal = { ...this._cfg.calendriers, [k]: this._cfg.calendriers[k].filter((x) => x !== id) }; this._save({ calendriers: cal }); });
     $("[data-addcal]").forEach((s) => s.addEventListener("change", () => { if (!s.value) return; const k = s.dataset.addcal; this._save({ calendriers: { ...this._cfg.calendriers, [k]: [...(this._cfg.calendriers[k] || []), s.value] } }); }));
     on("[data-save-seuils]", () => { const r = {}; $("[data-seuil]").forEach((i) => (r[i.dataset.seuil] = Number(i.value))); $("[data-seuil-b]").forEach((i) => (r[i.dataset.seuilB] = i.checked)); this._save({ reglages: r }); });

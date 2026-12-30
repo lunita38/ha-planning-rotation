@@ -223,6 +223,21 @@ async def _async_saisir(call: ServiceCall) -> dict:
         raise HomeAssistantError("Aucun calendrier de gardes configuré.")
     events, regles = await _jour(hass, coord, jour)
     codes, prenoms = _classer(events, regles, _cal_prenom(coord))
+    remplace = 0
+    if d.get("remplacer"):
+        # correction d'une saisie rapide : les codes du jour qui empêcheraient l'ajout sont supprimés
+        def cumul(c):
+            r = regles.get(engine.canon(c))
+            return bool(r and r.cumulable)
+        garde = []
+        for e in codes:
+            if engine.canon(e["summary"]) == engine.canon(code) or not (cumul(e["summary"]) or cumul(code)):
+                if e.get("uid"):
+                    await _calendar_entity(hass, e["calendrier"]).async_delete_event(e["uid"], e.get("recurrence_id"))
+                    remplace += 1
+                    continue
+            garde.append(e)
+        codes = garde
     err = saisie.verifier_ajout([e["summary"] for e in codes], code, regles, engine.canon)
     if err:
         raise HomeAssistantError(err)
@@ -256,7 +271,7 @@ async def _async_saisir(call: ServiceCall) -> dict:
                                     + ([d["prenom"]] if d.get("prenom") else []), regles, engine.canon)
     await coord.async_request_refresh()
     return {"cree": code, "calendrier": cible, "debut": _iso(ev["start"]), "fin": _iso(ev["end"]),
-            "prenom_ajoute": prenom_ajoute, "prenom_manquant": manque}
+            "prenom_ajoute": prenom_ajoute, "prenom_manquant": manque, "remplaces": remplace}
 
 
 async def _async_vider_jour(call: ServiceCall) -> dict:
@@ -374,6 +389,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.services.async_register(
             "rotation", "saisir", _async_saisir, supports_response=SupportsResponse.OPTIONAL,
             schema=vol.Schema({**jour, vol.Required("code"): str, vol.Optional("prenom"): str,
+                               vol.Optional("remplacer", default=False): bool,
                                vol.Optional("debut"): vol.Coerce(time.fromisoformat),
                                vol.Optional("fin"): vol.Coerce(time.fromisoformat)}))
         hass.services.async_register(

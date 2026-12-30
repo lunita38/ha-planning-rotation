@@ -55,17 +55,18 @@ class RotationSaisieCard extends HTMLElement {
     this._manque = new Set(d.manque);
   }
   _rule(summary) {
-    const n = norm(summary);
+    const n = norm(summary), raw = String(summary || "").toUpperCase().trim();
     let k = this._keys[n];
-    if (!k) k = Object.keys(this._data.regles).find((x) => x.endsWith("*") && n.startsWith(norm(x.slice(0, -1))));
+    if (!k) k = Object.keys(this._data.regles).find((x) => x.endsWith("*") && x.length > 1 && raw.startsWith(x.slice(0, -1).toUpperCase()));
     return k ? { key: k, ...this._data.regles[k] } : null;
   }
-  _color(summary, kind) {
+  _calColor(cal) { return (this._data.couleurs && this._data.couleurs[cal]) || "#78909c"; }
+  _color(summary, kind, cal) {
     const r = this._rule(summary);
     if (r && r.couleur === "n") return "var(--primary-text-color)";
     if (r && r.couleur) return r.couleur;
-    if (r) return FAM[r.famille] || FAM.garde;
-    return kind === "ferie" ? "#e53935" : kind === "reunion" ? FAM.autre : kind === "annexe" ? FAM.annexe : "#78909c";
+    if (r) return this._calColor(cal || r.calendrier || (this._data.calendriers.gardes || [])[0]);
+    return kind === "ferie" ? "#e53935" : this._calColor(cal);
   }
   _isPrenom(e) { return e.prenom_ok && e.all_day && !this._rule(e.summary); }
   _palette() {
@@ -84,7 +85,13 @@ class RotationSaisieCard extends HTMLElement {
 
   _tapDay(jour) {
     const a = this._active;
-    if (a && a.type === "code") return this._act({ action: "saisir", jour, code: a.code }, `${a.code} ajouté le ${jour.slice(8)}/${jour.slice(5, 7)}`);
+    if (a && a.type === "code") {
+      // nouvel appui sur le même jour dans les 2 s : le code qu'on vient de poser est remplacé
+      const l = this._last, rec = !!l && l.jour === jour && Date.now() - l.t < 2000;
+      this._last = { jour, t: Date.now() };
+      return this._act({ action: "saisir", jour, code: a.code, ...(rec ? { remplacer: true } : {}) },
+        `${a.code} ${rec ? "remplace" : "ajouté"} le ${jour.slice(8)}/${jour.slice(5, 7)}`).then(() => { if (this._last) this._last.t = Date.now(); });
+    }
     if (a && a.type === "gomme") return this._act({ action: "vider", jour }, "Jour vidé");
     this._sheet = { type: "day", jour }; this._toast = ""; this._render();
   }
@@ -97,13 +104,7 @@ class RotationSaisieCard extends HTMLElement {
     const mois = addDays(this._start, 14).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
     const pal = this._palette();
     const act = this._active;
-    const chipHtml = (k) => {
-      const c = this._color(k), neutral = c.startsWith("var(");
-      let fg = "#fff";
-      if (neutral) fg = "var(--card-background-color)";
-      else if (c[0] === "#") { const n = parseInt(c.slice(1), 16); fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff"; }
-      return `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="background:${esc(c)};color:${fg}">${esc(d.regles[k].libelle || k)}</button>`;
-    };
+    const chipHtml = (k) => `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="${esc(this._pill(k))}">${esc(d.regles[k].libelle || k)}</button>`;
     let h = `<style>${this._css()}</style><ha-card>
       <div class="head"><button class="ic" data-a="prev">‹</button><div class="ttl">${esc(mois)}</div>
         <button class="ic" data-a="next">›</button><button class="chip sm" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
@@ -137,7 +138,7 @@ class RotationSaisieCard extends HTMLElement {
     if (c === "n") return { neutral: true };
     if (c && c[0] === "#") return { hex: c };
     if (/^\[/.test(e.summary || "")) return { hex: "#D81B60" };
-    return { hex: "#9E9E9E" };
+    return { hex: this._calColor(e.cal) };
   }
   _computeBands() {
     const keys = [];
@@ -197,20 +198,23 @@ class RotationSaisieCard extends HTMLElement {
     const isName = (e) => e.summary.length <= 18 && e.summary.split(/[\s\/]+/).filter(Boolean).length <= 2 && !/\d/.test(e.summary);
     const names = rule && rule.prenom ? nonCodes.filter((e) => isName(e)) : [];
     const otherDescs = nonCodes.filter((e) => !names.includes(e));
+    const autres = evs.filter((e) => e.kind !== "ferie" && !this._isCode(e) && !names.includes(e) && !(e.kind === "annexe" && this._rule(e.summary)));
+    // un titre inconnu en journée entière est une note, pas un événement à case pleine
+    const notes = autres.filter((e) => e.all_day), others = autres.filter((e) => !e.all_day);
     const needs = !!(rule && rule.prenom);
     const mate = names.map((e) => e.summary).join(" / ");
     if (main && !sub) {
       if (up(main) === "CME") sub = this._hm(main);
       else if (evs.some((e) => e.kind === "reunion") && rule && rule.famille === "autre") sub = evs.filter((e) => e.kind === "reunion").slice(0, 2).map((e) => this._hm(e)).join(" / ");
     }
-    if (main && !sub && otherDescs.length && up(main) !== "CME") sub = otherDescs[0].summary;
+    if (main && !sub && up(main) !== "CME") { const n0 = otherDescs[0] || notes[0]; if (n0) sub = n0.summary; }
     const hasCme = !!cme && !!main && up(main) !== "CME";
     if (hasCme) sub = (sub ? sub + " · " : "") + "CME " + this._hm(cme);
     const band = (this._bands && this._bands[k]) || "";
     const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
     const dt = parse(k);
     return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
-      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
+      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", bandCode: (atEv ? atEv.summary : ((evs.find((e) => (this._rule(e.summary) || {}).role === "conge") || evs.find((e) => (this._rule(e.summary) || {}).role === "accole") || {}).summary || "")), others, note: notes.map((e) => e.summary).join(" · "), main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
       extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
   }
   _cellHtml(d, idx, days) {
@@ -235,19 +239,27 @@ class RotationSaisieCard extends HTMLElement {
       const prev = col > 0 && same(idx - 1), next = col < 6 && same(idx + 1);
       let s0 = idx; while (s0 % 7 > 0 && same(s0 - 1)) s0--;
       let e0 = idx; while (e0 % 7 < 6 && same(e0 + 1)) e0++;
-      const show = idx === s0 + Math.floor((e0 - s0) / 2), isAt = d.band === "at";
+      const isAt = d.band === "at";
+      // série de jours au même code : un libellé par série (les jours sans code reprennent celui d'à côté)
+      const lbl = []; for (let j = s0; j <= e0; j++) lbl.push(days[j].bandCode || "");
+      for (let j = 1; j < lbl.length; j++) if (!lbl[j]) lbl[j] = lbl[j - 1];
+      for (let j = lbl.length - 2; j >= 0; j--) if (!lbl[j]) lbl[j] = lbl[j + 1];
+      const my = lbl[idx - s0];
+      let a0 = idx - s0; while (a0 > 0 && lbl[a0 - 1] === my) a0--;
+      let a1 = idx - s0; while (a1 < lbl.length - 1 && lbl[a1 + 1] === my) a1++;
+      const show = idx - s0 === a0 + Math.floor((a1 - a0) / 2);
       const w = isAt ? 1.5 : 2, r1 = prev ? 0 : 12, r2 = next ? 0 : 12, CAC = "#D81B60";
       const st = `border-style:solid;border-width:${w}px ${next ? 0 : w}px ${w}px ${prev ? 0 : w}px;margin:0 ${next ? -2 : 0}px 0 ${prev ? -2 : 0}px;border-radius:${r1}px ${r2}px ${r2}px ${r1}px;`
         + (isAt ? "border-color:color-mix(in srgb,var(--primary-text-color) 60%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--primary-text-color) 22%,transparent) 0 6px,transparent 6px 12px);"
           : `border-color:${CAC};background:color-mix(in srgb,${CAC} 22%,transparent);color:color-mix(in srgb,${CAC} 85%,var(--primary-text-color));`);
-      const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(days.slice(s0, e0 + 1).map((x) => x.atName).find((t) => t && t !== "{AT}") || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>CA</div>`) : "<div></div>";
+      const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(my || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>${esc(my || "CA")}</div>`) : "<div></div>";
       return wrap(`${head("plain")}${lab}${d.today ? auj : '<div style="min-height:11px"></div>'}`, st);
     }
     if (!d.main) {
       let bg = "color-mix(in srgb,var(--primary-text-color) 4%,transparent)", bd = "1.5px solid color-mix(in srgb,var(--primary-text-color) 30%,transparent)";
       if (d.ferie) { bg = `color-mix(in srgb,${GOLD} 20%,transparent)`; bd = `2px solid color-mix(in srgb,${GOLD} 75%,transparent)`; }
       else if (d.we) { bg = `color-mix(in srgb,${WE} 14%,transparent)`; bd = `1.5px solid color-mix(in srgb,${WE} 55%,transparent)`; }
-      const lab = `<div class="rest"><span>${d.ferie ? "férié" : "repos"}</span>${d.ferie ? `<small>${esc(d.ferie)}</small>` : ""}${d.today ? auj : ""}</div>`;
+      const lab = `<div class="rest"><span>${d.ferie ? "férié" : "repos"}</span>${this._chips(d)}${d.ferie ? `<small>${esc(d.ferie)}</small>` : ""}${d.note ? `<small class="nt">${esc(d.note)}</small>` : ""}${d.today ? auj : ""}</div>`;
       return wrap(`${head("plain", q)}${lab}`, `border-radius:12px;background:${bg};border:${bd}`);
     }
     const g = d.main, p = this._pal(g);
@@ -264,9 +276,30 @@ class RotationSaisieCard extends HTMLElement {
     let low;
     if (d.needs && d.mate) low = `<div class="mate"><ha-icon icon="mdi:account-multiple"></ha-icon>${esc(d.mate)}</div>`;
     else if (d.needs) low = '<div class="mate miss" title="Prénom manquant"><ha-icon icon="mdi:account-question"></ha-icon>?</div>';
-    else low = sub(d.sub);
+    else low = d.sub || !d.others.length ? sub(d.sub) : this._chips(d);
     return wrap(`${head(rest ? "plain" : "solid", cme)}<div class="big" style="font-size:${fs}px;${prov ? "font-style:italic" : ""}">${esc(t)}</div>${low}`,
       `border-radius:12px;background:${bg};color:${fg};border:${bd}`);
+  }
+
+  // style d'une pastille de code, identique à celui des cases de la grille
+  _pill(summary, kind, cal) {
+    const r = this._rule(summary), c0 = this._color(summary, kind, cal);
+    const neutral = c0.startsWith("var(");
+    const rest = /^\[/.test(summary || "") || (r && (r.famille === "repos" || r.famille === "annexe"));
+    const prov = /^\(/.test(summary || "");
+    const ln = prov ? "dashed" : "solid";
+    if (rest) { const c = neutral ? "var(--primary-text-color)" : c0; return `background:color-mix(in srgb,${c} 8%,transparent);color:color-mix(in srgb,${c} 85%,var(--primary-text-color));border:2px ${ln} ${c}`; }
+    if (neutral) return `background:var(--primary-text-color);color:var(--card-background-color);border:2px ${ln} transparent`;
+    const n = parseInt(c0.slice(1), 16), fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff";
+    return `background:${c0};color:${fg};border:2px ${ln} color-mix(in srgb,${c0} 70%,#000)`;
+  }
+
+  _chips(d) {
+    return d.others.slice(0, 2).map((e) => {
+      const c = this._calColor(e.cal), n = parseInt(c.slice(1), 16);
+      const fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff";
+      return `<div class="evc" style="background:${c};color:${fg}">${esc(e.summary || "(sans titre)")}</div>`;
+    }).join("") + (d.others.length > 2 ? `<div class="evc">+${d.others.length - 2}</div>` : "");
   }
 
   _sheetHtml() {
@@ -284,26 +317,31 @@ class RotationSaisieCard extends HTMLElement {
       body += `<div class="lst">` + (evs.length ? evs.map((e) => {
         const heures = e.all_day ? "journée" : `${hm(e.start)}–${hm(e.end)}`;
         const nom = esc(d.noms[e.cal] || e.cal);
-        return `<div class="item"><span class="ev big" style="--c:${esc(this._color(e.summary, e.kind))}">${esc(e.summary)}</span>
+        return `<div class="item"><span class="sol" style="${esc(this._pill(e.summary, e.kind, e.cal))}">${esc(e.summary)}</span>
           <span class="sub">${heures} · ${nom}${e.editable ? "" : " · lecture seule"}</span>
           ${e.editable ? `<button class="ic" data-edit="${evs.indexOf(e)}">✎</button><button class="ic" data-del="${evs.indexOf(e)}">🗑</button>` : ""}</div>`;
       }).join("") : `<div class="sub">Aucun événement.</div>`) + `</div>`;
       body += `<div class="lab">Prénom de la collègue${pren ? ` : <b>${esc(pren.summary)}</b>` : ""}</div><div class="pal wrap">
         ${d.prenoms.map((p) => `<button class="chip ${pren && pren.summary === p ? "on" : ""}" data-pren="${esc(p)}">${esc(p)}</button>`).join("")}
         <input id="pn" placeholder="Autre prénom" /><button class="chip" data-pren-ok="1">OK</button>${pren ? '<button class="chip" data-pren="">Retirer</button>' : ""}</div>`;
-      body += `<div class="lab">Ajouter un code</div><div class="pal wrap">${this._palette().map((k) => `<button class="chip" data-addcode="${esc(k)}" style="--c:${esc(this._color(k))}"><i></i>${esc(d.regles[k].libelle || k)}</button>`).join("")}</div>
+      body += `<div class="lab">Ajouter un code</div><div class="pal wrap">${this._palette().map((k) => `<button class="sol" data-addcode="${esc(k)}" style="${esc(this._pill(k))}">${esc(d.regles[k].libelle || k)}</button>`).join("")}</div>
         <div class="btns"><button class="chip" data-a="addday">＋ Autre événement ce jour</button><button class="chip" data-a="close">Fermer</button></div>`;
     } else {
-      const e = s.ev || {};
+      const e = s.ev ? s.ev : { ...(s.draft || {}), all_day: s.draft ? s.draft.all : undefined, start: s.draft && s.draft.deb, end: s.draft && s.draft.fin, location: s.draft && s.draft.lieu };
+      const CATS = [["gardes", "Gardes"], ["reunions", "Réunions"], ["annexe", "Annexe"]];
       const cals = [...d.calendriers.gardes, ...d.calendriers.reunions, ...d.calendriers.annexe];
-      const all = e.all_day !== false;
+      const cur = e.cal || s.cal || cals[0];
+      const cat = s.cat || (CATS.find(([k]) => (d.calendriers[k] || []).includes(cur)) || CATS[0])[0];
+      const dispo = (d.calendriers[cat] || []).length ? d.calendriers[cat] : cals;
+      const all = s.draft && !s.ev ? !!s.draft.all : e.all_day !== false;
       body = `<h3>${s.ev ? "Corriger l'événement" : "Nouvel événement"}</h3>
-        <label>Calendrier</label><select id="f-cal">${cals.map((c) => `<option value="${esc(c)}" ${(e.cal || s.cal || cals[0]) === c ? "selected" : ""}>${esc(d.noms[c] || c)}</option>`).join("")}</select>
+        ${s.ev ? "" : `<label>Catégorie</label>`}<div class="pal wrap">${s.ev ? "" : CATS.filter(([k]) => (d.calendriers[k] || []).length).map(([k, l]) => `<button class="chip ${cat === k ? "on" : ""}" data-cat="${k}">${l}</button>`).join("")}</div>
+        <label>Calendrier</label><select id="f-cal">${(s.ev ? cals : dispo).map((c) => `<option value="${esc(c)}" ${cur === c ? "selected" : ""}>${esc(d.noms[c] || c)}</option>`).join("")}</select>
         <label>Titre</label><input id="f-sum" value="${esc(e.summary || "")}" />
         <label>Jour</label><input id="f-jour" type="date" value="${esc(e.jour || s.jour || iso(new Date()))}" />
         <label class="chk"><input id="f-all" type="checkbox" ${all ? "checked" : ""} /> Journée entière</label>
-        <div class="two" id="f-h" style="${all ? "display:none" : ""}"><div><label>Début</label><input id="f-deb" type="time" value="${esc(e.all_day === false ? hm(e.start) : "09:00")}" /></div>
-        <div><label>Fin</label><input id="f-fin" type="time" value="${esc(e.all_day === false ? hm(e.end) : "10:00")}" /></div></div>
+        <div class="two" id="f-h" style="${all ? "display:none" : ""}"><div><label>Début</label><input id="f-deb" type="time" value="${esc(s.draft && !s.ev ? (s.draft.deb || "09:00") : e.all_day === false ? hm(e.start) : "09:00")}" /></div>
+        <div><label>Fin</label><input id="f-fin" type="time" value="${esc(s.draft && !s.ev ? (s.draft.fin || "10:00") : e.all_day === false ? hm(e.end) : "10:00")}" /></div></div>
         <label>Lieu (facultatif)</label><input id="f-lieu" value="${esc(e.location || "")}" />
         <div class="btns"><button class="chip on" data-a="save">Enregistrer</button>${s.ev ? '<button class="chip" data-a="del-ev">Supprimer</button>' : ""}<button class="chip" data-a="close">Annuler</button></div>`;
     }
@@ -324,6 +362,8 @@ class RotationSaisieCard extends HTMLElement {
     on('[data-a="add"]', () => { this._sheet = { type: "form", jour: iso(new Date()) }; this._render(); });
     on('[data-a="addday"]', () => { this._sheet = { type: "form", jour: this._sheet.jour }; this._render(); });
     on('[data-a="close"]', () => { this._sheet = null; this._render(); });
+    on("[data-cat]", (el) => { const g = (i) => this.shadowRoot.getElementById(i); const s0 = this._sheet; if (s0.ev) return;
+      s0.cat = el.dataset.cat; s0.draft = { summary: g("f-sum").value, jour: g("f-jour").value, all: g("f-all").checked, deb: g("f-deb").value, fin: g("f-fin").value, lieu: g("f-lieu").value }; s0.cal = null; this._render(); });
     const jour = this._sheet && this._sheet.jour;
     on("[data-addcode]", (el) => { this._sheet = null; this._act({ action: "saisir", jour, code: el.dataset.addcode }, "Ajouté"); });
     on("[data-pren]", (el) => { this._sheet = null; this._act({ action: "prenom", jour, prenom: el.dataset.pren }, "Prénom enregistré"); });
@@ -367,6 +407,7 @@ class RotationSaisieCard extends HTMLElement {
     .auj{padding:0 4px;border-radius:5px;background:var(--primary-color);color:#fff;font-size:7.5px;font-weight:800;line-height:11px;letter-spacing:.3px}
     .big{font-weight:800;line-height:1.05;text-align:center;overflow-wrap:anywhere}
     .sb{max-width:100%;font-size:8px;line-height:1.1;text-align:center;opacity:.92;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.evc{font-size:8px;font-weight:700;line-height:1.15;border-radius:6px;padding:1px 4px;margin-top:1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
     .rest{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%}.rest span{font-size:10px;font-weight:700;line-height:1.1;color:var(--secondary-text-color)}.rest small{font-size:8px;line-height:1.1;text-align:center;color:var(--secondary-text-color);overflow-wrap:anywhere}
     .cme{padding:0 3px;border-radius:5px;background:rgba(0,0,0,.28);color:#fff;font-size:8px;font-weight:800}
     .mate{max-width:100%;box-sizing:border-box;display:inline-flex;align-items:center;gap:2px;padding:0 4px;border-radius:7px;background:color-mix(in srgb,currentColor 22%,transparent);font-size:9.5px;font-weight:700;line-height:13px;white-space:nowrap;overflow:hidden}.mate ha-icon{--mdc-icon-size:11px}
@@ -379,7 +420,7 @@ class RotationSaisieCard extends HTMLElement {
     .gom ha-icon{--mdc-icon-size:21px}.gom.on{background:var(--primary-text-color);color:var(--card-background-color);box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color)}
     .stopb{border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:700}.tip{font-size:11.5px;opacity:.6}
     .pal2{display:flex;flex-wrap:wrap;gap:5px;padding:4px 4px 2px}
-    .sol{border:0;border-radius:13px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
+    .sol{border:2px solid transparent;border-radius:13px;padding:4px 10px;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
     .sol.on{box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color);transform:scale(1.04)}
     .toast{margin:6px 4px 0;padding:6px 10px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
     .busy{position:absolute;inset:0;background:color-mix(in srgb,var(--card-background-color) 60%,transparent);display:flex;align-items:center;justify-content:center;font-weight:600}

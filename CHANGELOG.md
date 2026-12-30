@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0-beta10
+
+- Carte de saisie : dans un bandeau (arrêt, congé), un libellé par série de jours au même code ; un nouveau code (y compris [RC], code sans heure comptée) a son propre libellé, le bandeau restant continu.
+
+- Carte de saisie, fenêtre du jour : les pastilles de code (événements du jour, « Ajouter un code », raccourcis) reprennent le style des cases de la grille (pleine, contour pour les repos, pointillé pour les provisoires). Le formulaire d'ajout choisit d'abord la catégorie de calendrier (gardes, réunions, annexe), puis le calendrier de cette catégorie.
+
+- Carte de saisie : un événement avec horaires qui n'est pas un code s'affiche en petite étiquette à la couleur de son calendrier dans la case (la case reste « repos » ou celle du code), et non plus en case pleine.
+
+- Carte de saisie : un titre inconnu en journée entière est une note (petit texte dans la case, sous le code ou sous « repos »), plus une case pleine.
+
+- Saisie rapide : un second appui sur un jour dans les 2 secondes remplace le code qui vient d'y être posé (au lieu de l'ajouter ou de le refuser).
+
+- Carte de saisie : les événements qui ne sont pas des codes (réunions, rendez-vous…) s'affichent avec la couleur de leur calendrier (couleur automatique par calendrier). Panneau, onglet Calendriers : un sélecteur de couleur par calendrier ; cette couleur s'applique aussi aux codes dont la règle n'a pas de couleur.
+- Correctif : une règle à joker (ex. `{*`) ne s'applique plus à tous les titres inconnus (jours entiers hachurés à tort).
+
 ## 1.3.0-beta9
 
 - **Carte de saisie** : la grille reprend exactement le rendu de la grille du planning (cases de 74 px, code plein ou encadré selon la règle, repères aujourd'hui / férié / week-end, bandes de congé et d'arrêt, prénom sous le code, mention « ? » orange si le prénom manque). Les bandes de congé et d'arrêt suivent les mêmes règles que la grille : repos collés aux congés et week-ends entre deux jours de congé inclus, bande continue sur la semaine.
