@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0
+
+Saisie et édition directement dans l'agenda. Cette version regroupe les préversions 1.3.0-beta1 à beta12 (détail ci-dessous).
+
+**Saisie**
+- Carte `custom:rotation-saisie-card` : grille de semaines cliquable, mode rapide (choisir un code puis toucher les jours), gomme, déplacement ou échange de jours, semaines types, bouton Annuler, fenêtre du jour (événements, prénom, ajout de code, correction), formulaire d'ajout par catégorie puis calendrier.
+- Services `rotation.saisir`, `vider_jour`, `definir_prenom`, `recopier_calendrier`, `deplacer_codes` : un code par jour sauf codes cumulables, horaires déduits du calendrier ou réglés sur la règle, écriture dans le calendrier de l'événement, prénom obligatoire repéré.
+- Rendu fidèle à la grille classique : bandeaux (arrêt, congé) avec un libellé par série de codes, notes, étiquettes à la couleur du calendrier, pastille « +N » pour ce qui n'est pas affiché dans la case.
+
+**Panneau de réglages** (menu latéral, administrateurs) : règles, calendriers (avec couleur par calendrier), seuils et prénoms ; nouveaux réglages de règle (prénom obligatoire, cumulable, calendrier d'écriture, horaires de saisie, toute la journée) ; renommage de règle, confirmation de suppression, sauvegarde et restauration.
+
+**Autres** : recopie d'un historique vers un autre calendrier, correctifs de fuseau horaire et de lecture des identifiants d'événements.
+
+Derniers changements :
+- Carte de saisie : un événement de plus d'une heure dans un calendrier de réunions n'était plus affiché dans la case (pris pour un code) : il apparaît maintenant en étiquette. Le 1er du mois, le libellé du mois ne déborde plus de la case (l'étoile du férié est retirée ce jour-là).
+- Carte de saisie : une pastille « +N » dans l'en-tête de la case signale les événements du jour qui n'y sont pas affichés ; ils sont dans le détail du jour.
+
 ## 1.3.0-beta11
 
 - Carte de saisie : outil **Déplacer** (comme la gomme) : touche un jour puis un autre pour y déplacer ses codes et prénom ; si le second est occupé, les deux sont échangés.
