@@ -55,11 +55,12 @@ class RotationSaisieCard extends HTMLElement {
     this._manque = new Set(d.manque);
   }
   _rule(summary) {
-    const n = norm(summary);
+    const n = norm(summary), raw = String(summary || "").toUpperCase().trim();
     let k = this._keys[n];
-    if (!k) k = Object.keys(this._data.regles).find((x) => x.endsWith("*") && n.startsWith(norm(x.slice(0, -1))));
+    if (!k) k = Object.keys(this._data.regles).find((x) => x.endsWith("*") && x.length > 1 && raw.startsWith(x.slice(0, -1).toUpperCase()));
     return k ? { key: k, ...this._data.regles[k] } : null;
   }
+  _calColor(cal) { return (this._data.couleurs && this._data.couleurs[cal]) || "#78909c"; }
   _color(summary, kind) {
     const r = this._rule(summary);
     if (r && r.couleur === "n") return "var(--primary-text-color)";
@@ -197,6 +198,7 @@ class RotationSaisieCard extends HTMLElement {
     const isName = (e) => e.summary.length <= 18 && e.summary.split(/[\s\/]+/).filter(Boolean).length <= 2 && !/\d/.test(e.summary);
     const names = rule && rule.prenom ? nonCodes.filter((e) => isName(e)) : [];
     const otherDescs = nonCodes.filter((e) => !names.includes(e));
+    const others = evs.filter((e) => e.kind !== "ferie" && !this._isCode(e) && !names.includes(e) && !(e.kind === "annexe" && this._rule(e.summary)));
     const needs = !!(rule && rule.prenom);
     const mate = names.map((e) => e.summary).join(" / ");
     if (main && !sub) {
@@ -210,7 +212,7 @@ class RotationSaisieCard extends HTMLElement {
     const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
     const dt = parse(k);
     return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
-      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
+      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", others, main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
       extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
   }
   _cellHtml(d, idx, days) {
@@ -242,6 +244,15 @@ class RotationSaisieCard extends HTMLElement {
           : `border-color:${CAC};background:color-mix(in srgb,${CAC} 22%,transparent);color:color-mix(in srgb,${CAC} 85%,var(--primary-text-color));`);
       const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(days.slice(s0, e0 + 1).map((x) => x.atName).find((t) => t && t !== "{AT}") || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>CA</div>`) : "<div></div>";
       return wrap(`${head("plain")}${lab}${d.today ? auj : '<div style="min-height:11px"></div>'}`, st);
+    }
+    if (!d.main && d.others.length) {
+      const e0 = d.others[0], c = this._calColor(e0.cal), n = parseInt(c.slice(1), 16);
+      const fg = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? "#14171c" : "#fff";
+      const t = e0.summary || "(sans titre)", lw = Math.max(...t.split(/\s+/).map((w) => w.length)), fs = lw > 10 ? 7.5 : lw > 8 ? 8.5 : t.length <= 6 ? 12 : t.length <= 14 ? 10 : 8.5;
+      const hr = e0.all_day ? "" : `<div class="sb">${hm(e0.start)}–${hm(e0.end)}</div>`;
+      const more = d.others.length > 1 ? `<span class="cme">+${d.others.length - 1}</span>` : "";
+      return wrap(`${head("solid", more)}<div class="big" style="font-size:${fs}px;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(t)}</div>${hr || (d.today ? auj : '<div style="min-height:11px"></div>')}`,
+        `border-radius:12px;background:${c};color:${fg};border:2px solid color-mix(in srgb,${c} 70%,#000)`);
     }
     if (!d.main) {
       let bg = "color-mix(in srgb,var(--primary-text-color) 4%,transparent)", bd = "1.5px solid color-mix(in srgb,var(--primary-text-color) 30%,transparent)";

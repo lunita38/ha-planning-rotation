@@ -203,7 +203,12 @@ async def ws_saisie_data(hass, connection, msg):
         noms[cal] = (s.name if s else cal)
     cal_groupes = {"gardes": coord._conf.get(CONF_GARDES) or [], "reunions": coord._conf.get(CONF_REUNIONS) or [],
                    "annexe": coord._conf.get(CONF_ANNEXE) or []}
-    connection.send_result(msg["id"], {"events": events, "regles": cfg["regles"], "prenoms": cfg["prenoms"],
+    palette = ["#4f8cff", "#26a69a", "#ab47bc", "#ef6c00", "#7cb342", "#5c6bc0", "#d81b60", "#00acc1"]
+    couleurs, perso = {}, dict(coord._conf.get("couleurs_cal") or {})
+    for i, cal in enumerate([c for g in cal_groupes.values() for c in g]):
+        couleurs.setdefault(cal, palette[i % len(palette)])
+    couleurs.update({k: v for k, v in perso.items() if isinstance(v, str)})
+    connection.send_result(msg["id"], {"events": events, "regles": cfg["regles"], "prenoms": cfg["prenoms"], "couleurs": couleurs,
                                        "manque": manque, "calendriers": cal_groupes, "noms": noms})
 
 

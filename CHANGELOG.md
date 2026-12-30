@@ -1,5 +1,10 @@
 # Changelog
 
+## À venir
+
+- Carte de saisie : les événements qui ne sont pas des codes (réunions, rendez-vous…) s'affichent avec la couleur de leur calendrier (couleur automatique par calendrier, modifiable par l'option `couleurs_cal`).
+- Correctif : une règle à joker (ex. `{*`) ne s'applique plus à tous les titres inconnus (jours entiers hachurés à tort).
+
 ## 1.3.0-beta9
 
 - **Carte de saisie** : la grille reprend exactement le rendu de la grille du planning (cases de 74 px, code plein ou encadré selon la règle, repères aujourd'hui / férié / week-end, bandes de congé et d'arrêt, prénom sous le code, mention « ? » orange si le prénom manque). Les bandes de congé et d'arrêt suivent les mêmes règles que la grille : repos collés aux congés et week-ends entre deux jours de congé inclus, bande continue sur la semaine.
