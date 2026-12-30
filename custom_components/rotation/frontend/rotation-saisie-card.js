@@ -188,7 +188,7 @@ class RotationSaisieCard extends HTMLElement {
     on("[data-pren-ok]", () => { const v = (this.shadowRoot.getElementById("pn").value || "").trim(); if (v) { this._sheet = null; this._act({ action: "prenom", jour, prenom: v }, "Prénom enregistré"); } });
     const evs = jour ? (this._byDay[jour] || []).slice().sort((a, b) => (a.start < b.start ? -1 : 1)) : [];
     on("[data-edit]", (el) => { this._sheet = { type: "form", jour, ev: evs[+el.dataset.edit] }; this._render(); });
-    on("[data-del]", (el) => { const e = evs[+el.dataset.del]; this._sheet = null; this._act({ action: "supprimer", calendrier: e.cal, uid: e.uid, recurrence_id: e.rid }, "Supprimé"); });
+    on("[data-del]", (el) => { const e = evs[+el.dataset.del]; this._sheet = null; this._act({ action: "supprimer", calendrier: e.cal, uid: e.uid, recurrence_id: e.rid, copies: e.copies }, "Supprimé"); });
     const all = this.shadowRoot.getElementById("f-all");
     if (all) all.addEventListener("change", () => { this.shadowRoot.getElementById("f-h").style.display = all.checked ? "none" : ""; });
     on('[data-a="save"]', () => {
@@ -197,10 +197,10 @@ class RotationSaisieCard extends HTMLElement {
       const msg = { action: e ? "modifier" : "ajouter", calendrier: g("f-cal").value, summary: g("f-sum").value, jour: g("f-jour").value,
         journee_entiere: g("f-all").checked, lieu: g("f-lieu").value };
       if (!msg.journee_entiere) { msg.debut = g("f-deb").value; msg.fin = g("f-fin").value; }
-      if (e) { msg.ancien_calendrier = e.cal; msg.uid = e.uid; msg.recurrence_id = e.rid; }
+      if (e) { msg.ancien_calendrier = e.cal; msg.uid = e.uid; msg.recurrence_id = e.rid; msg.copies = e.copies; }
       this._sheet = null; this._act(msg, "Enregistré");
     });
-    on('[data-a="del-ev"]', () => { const e = this._sheet.ev; this._sheet = null; this._act({ action: "supprimer", calendrier: e.cal, uid: e.uid, recurrence_id: e.rid }, "Supprimé"); });
+    on('[data-a="del-ev"]', () => { const e = this._sheet.ev; this._sheet = null; this._act({ action: "supprimer", calendrier: e.cal, uid: e.uid, recurrence_id: e.rid, copies: e.copies }, "Supprimé"); });
   }
 
   _css() {

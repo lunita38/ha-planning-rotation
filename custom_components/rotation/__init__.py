@@ -178,13 +178,14 @@ def _classer(jour_events: list[dict], regles: dict, cal_prenom: str | None = Non
 
 
 def _calendriers_saisie(coord) -> list[str]:
-    """Calendriers où la saisie lit et écrit : le premier calendrier de gardes (prénoms compris)
-    et ceux que des règles désignent. Les autres calendriers « gardes » (copies, anniversaires…) ne sont pas touchés."""
-    ids = coord._conf.get(CONF_GARDES) or []
-    out = ids[:1]
-    for r in coord.settings.rules.values():
-        if r.calendrier and r.calendrier not in out:
-            out.append(r.calendrier)
+    """Calendriers où l'on cherche un code déjà saisi : tous les calendriers modifiables
+    (le premier calendrier de gardes d'abord) et ceux que des règles désignent."""
+    c = coord._conf
+    out: list[str] = []
+    for cal in (c.get(CONF_GARDES) or []) + (c.get(CONF_REUNIONS) or []) + (c.get(CONF_ANNEXE) or []) + [
+            r.calendrier for r in coord.settings.rules.values() if r.calendrier]:
+        if cal and cal not in out:
+            out.append(cal)
     return out
 
 
@@ -259,7 +260,7 @@ async def _async_saisir(call: ServiceCall) -> dict:
 
 
 async def _async_vider_jour(call: ServiceCall) -> dict:
-    """Gomme : supprime les codes et le prénom du jour (les autres événements restent)."""
+    """Gomme : supprime les codes du jour là où ils sont écrits, et le prénom (les autres événements restent)."""
     hass, d = call.hass, call.data
     coord = _coordinator(hass)
     events, regles = await _jour(hass, coord, d["jour"])
@@ -337,6 +338,9 @@ async def async_action_evenement(hass: HomeAssistant, d: dict) -> dict:
         if not d.get("uid"):
             raise HomeAssistantError("Événement sans identifiant.")
         await _calendar_entity(hass, ancien).async_delete_event(d["uid"], d.get("recurrence_id"))
+        for c in d.get("copies") or []:  # même événement dans une copie du calendrier
+            if c["cal"] in ok and c.get("uid"):
+                await _calendar_entity(hass, c["cal"]).async_delete_event(c["uid"], c.get("rid"))
     await coord.async_request_refresh()
     return {"ok": True}
 

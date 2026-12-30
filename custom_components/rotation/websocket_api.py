@@ -167,21 +167,23 @@ async def ws_saisie_data(hass, connection, msg):
         if (end - start).days > 70:
             raise ValueError("période trop longue")
         editables = _calendriers_editables(coord)
-        events, garde_events, vus = [], [], set()
+        events, garde_events, vus = [], [], {}
         premier = (coord._conf.get(CONF_GARDES) or [None])[0]
         for kind, key in (("garde", CONF_GARDES), ("reunion", CONF_REUNIONS), ("annexe", CONF_ANNEXE), ("ferie", CONF_FERIES)):
             for cal in coord._conf.get(key) or []:
                 for e in await _fetch_with_uid(hass, cal, start, end):
                     n = recopie.normalize(e)
                     cle = ((e["summary"] or "").strip().casefold(), str(n["start"]), str(n["end"]))
-                    if cle in vus:
-                        continue  # même événement dans une copie du calendrier
-                    vus.add(cle)
+                    if cle in vus:  # même événement dans une copie du calendrier : on garde la trace pour l'effacer aussi
+                        vus[cle]["copies"].append({"cal": cal, "uid": e["uid"], "rid": e.get("recurrence_id")})
+                        continue
                     jour_entier = not isinstance(n["start"], datetime)
                     item = {"uid": e["uid"], "rid": e.get("recurrence_id"), "cal": cal, "kind": kind,
                             "editable": cal in editables, "summary": e["summary"], "location": e.get("location"),
                             "start": str(e["start"]), "end": str(e["end"]), "all_day": jour_entier,
                             "jour": recopie._day(n["start"]).isoformat(), "prenom_ok": cal == premier}
+                    item["copies"] = []
+                    vus[cle] = item
                     events.append(item)
                     if kind == "garde" and cal == premier:
                         garde_events.append(e)
@@ -212,7 +214,7 @@ async def ws_saisie_data(hass, connection, msg):
     vol.Optional("debut"): str, vol.Optional("fin"): str, vol.Optional("summary"): str,
     vol.Optional("calendrier"): str, vol.Optional("ancien_calendrier"): str, vol.Optional("uid"): str,
     vol.Optional("recurrence_id"): vol.Any(str, None), vol.Optional("journee_entiere"): bool,
-    vol.Optional("jour_fin"): str, vol.Optional("lieu"): str, vol.Optional("description"): str})
+    vol.Optional("jour_fin"): str, vol.Optional("lieu"): str, vol.Optional("description"): str, vol.Optional("copies"): list})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_saisie_action(hass, connection, msg):
