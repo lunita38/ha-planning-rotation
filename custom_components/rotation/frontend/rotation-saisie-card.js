@@ -32,10 +32,10 @@ class RotationSaisieCard extends HTMLElement {
   set hass(h) { const first = !this._hass; this._hass = h; if (first) this._load(); }
 
   async _load() {
-    const end = addDays(this._start, this._weeks * 7 - 1);
+    const end = addDays(this._start, this._weeks * 7 - 1 + 8);
     for (let i = 0; i < 8; i++) {
       try {
-        this._data = await this._hass.callWS({ type: "rotation/saisie_data", start: iso(this._start), end: iso(end) });
+        this._data = await this._hass.callWS({ type: "rotation/saisie_data", start: iso(addDays(this._start, -8)), end: iso(end) });
         this._index();
         break;
       } catch (e) {
@@ -105,6 +105,7 @@ class RotationSaisieCard extends HTMLElement {
       </div>
       ${this._active ? `<div class="mode">${this._active.type === "gomme" ? "Gomme : touche un jour pour le vider" : `Saisie rapide « ${esc(this._active.code)} » : touche les jours`} <button class="chip" data-a="stop">Terminer</button></div>` : ""}
       <div class="grid">${this._headHtml(today)}`;
+    this._bands = this._computeBands();
     const days = [];
     for (let i = 0; i < this._weeks * 7; i++) days.push(this._info(iso(addDays(this._start, i)), today));
     for (let w = 0; w < this._weeks; w++) {
@@ -132,6 +133,48 @@ class RotationSaisieCard extends HTMLElement {
     if (/^\[/.test(e.summary || "")) return { hex: "#D81B60" };
     return { hex: "#9E9E9E" };
   }
+  _computeBands() {
+    const keys = [];
+    for (let i = -8; i < this._weeks * 7 + 8; i++) keys.push(iso(addDays(this._start, i)));
+    const gar = (k) => (this._byDay[k] || []).filter((e) => e.kind === "garde");
+    const role = (e) => { const r = this._rule(e.summary); return r ? r.role : ""; };
+    const hasCode = (k) => gar(k).some((e) => this._isCode(e));
+    const fer = (k) => (this._byDay[k] || []).some((e) => e.kind === "ferie");
+    const wk = (k) => (parse(k).getDay() + 6) % 7 >= 5;
+    const atRaw = {}, caRaw = {}, at = {}, band = {};
+    keys.forEach((k) => {
+      atRaw[k] = gar(k).some((e) => this._isCode(e) && (role(e) === "arret" || /^\{/.test(e.summary)));
+      caRaw[k] = (this._byDay[k] || []).some((e) => role(e) === "conge");
+    });
+    keys.forEach((k, i) => {
+      at[k] = atRaw[k];
+      if (!at[k] && wk(k) && !hasCode(k)) {
+        let j = i - 1; while (j >= 0 && wk(keys[j]) && !hasCode(keys[j])) j--;
+        let j2 = i + 1; while (j2 < keys.length && wk(keys[j2]) && !hasCode(keys[j2])) j2++;
+        if (j >= 0 && j2 < keys.length && atRaw[keys[j]] && atRaw[keys[j2]]) at[k] = true;
+      }
+    });
+    keys.forEach((k) => { band[k] = !!caRaw[k] && !fer(k) && !at[k]; });
+    const isRc = (k) => gar(k).some((e) => role(e) === "accole");
+    const emptyWk = (k) => wk(k) && !hasCode(k) && !fer(k);
+    const nb = (i, dir) => {
+      let j = i + dir;
+      while (j >= 0 && j < keys.length && emptyWk(keys[j]) && !band[keys[j]]) j += dir;
+      return j >= 0 && j < keys.length && !!band[keys[j]];
+    };
+    for (let it = 0; it < 14; it++) {
+      let changed = false;
+      keys.forEach((k, i) => {
+        if (band[k] || fer(k) || at[k]) return;
+        if (isRc(k) && (nb(i, -1) || nb(i, 1))) { band[k] = true; changed = true; }
+        else if (emptyWk(k) && nb(i, -1) && nb(i, 1)) { band[k] = true; changed = true; }
+      });
+      if (!changed) break;
+    }
+    const out = {};
+    keys.forEach((k) => { out[k] = at[k] ? "at" : (band[k] ? "ca" : ""); });
+    return out;
+  }
   _hm(e) { return e.all_day ? "" : `${hm(e.start)}–${hm(e.end)}`; }
   _info(k, today) {
     const evs = (this._byDay[k] || []).slice().sort((a, b) => (a.start < b.start ? -1 : 1));
@@ -144,19 +187,24 @@ class RotationSaisieCard extends HTMLElement {
     let sub = "";
     if (!main && ann.length) { main = ann[0]; sub = ann.slice(0, 2).map((e) => this._hm(e)).join(" / "); }
     const rule = main && this._rule(main.summary);
-    const names = gar.filter((e) => !this._isCode(e) && e.all_day && e.prenom_ok && e.summary.length <= 18 && !/\d/.test(e.summary));
+    const nonCodes = gar.filter((e) => !this._isCode(e));
+    const isName = (e) => e.summary.length <= 18 && e.summary.split(/[\s\/]+/).filter(Boolean).length <= 2 && !/\d/.test(e.summary);
+    const names = rule && rule.prenom ? nonCodes.filter((e) => isName(e)) : [];
+    const otherDescs = nonCodes.filter((e) => !names.includes(e));
     const needs = !!(rule && rule.prenom);
     const mate = names.map((e) => e.summary).join(" / ");
     if (main && !sub) {
       if (up(main) === "CME") sub = this._hm(main);
       else if (evs.some((e) => e.kind === "reunion") && rule && rule.famille === "autre") sub = evs.filter((e) => e.kind === "reunion").slice(0, 2).map((e) => this._hm(e)).join(" / ");
     }
+    if (main && !sub && otherDescs.length && up(main) !== "CME") sub = otherDescs[0].summary;
     const hasCme = !!cme && !!main && up(main) !== "CME";
     if (hasCme) sub = (sub ? sub + " · " : "") + "CME " + this._hm(cme);
-    const band = main && rule && (rule.role === "arret" || /^\{/.test(main.summary)) ? "at" : (main && rule && rule.role === "conge" ? "ca" : "");
+    const band = (this._bands && this._bands[k]) || "";
+    const atEv = gar.find((e) => this._isCode(e) && (/^\{/.test(e.summary) || (this._rule(e.summary) || {}).role === "arret"));
     const dt = parse(k);
     return { key: k, num: dt.getDate(), mon: dt.getMonth(), we: (dt.getDay() + 6) % 7 >= 5, today: k === today, past: k < today,
-      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
+      ferie: (evs.find((e) => e.kind === "ferie") || {}).summary || "", atName: atEv ? atEv.summary : "{AT}", main, rule, mate, needs, missing: this._manque.has(k), hasCme, sub, band,
       extra: evs.filter((e) => e.kind !== "ferie" && e !== main && e !== cme && !names.includes(e) && !(gar.includes(e) && codes.includes(e))).length };
   }
   _cellHtml(d, idx, days) {
@@ -186,7 +234,7 @@ class RotationSaisieCard extends HTMLElement {
       const st = `border-style:solid;border-width:${w}px ${next ? 0 : w}px ${w}px ${prev ? 0 : w}px;margin:0 ${next ? -2 : 0}px 0 ${prev ? -2 : 0}px;border-radius:${r1}px ${r2}px ${r2}px ${r1}px;`
         + (isAt ? "border-color:color-mix(in srgb,var(--primary-text-color) 60%,transparent);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--primary-text-color) 22%,transparent) 0 6px,transparent 6px 12px);"
           : `border-color:${CAC};background:color-mix(in srgb,${CAC} 22%,transparent);color:color-mix(in srgb,${CAC} 85%,var(--primary-text-color));`);
-      const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(d.main.summary)}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>${esc(d.main.summary.replace(/[\[\]]/g, ""))}</div>`) : "<div></div>";
+      const lab = show ? (isAt ? `<div class="big" style="font-size:13px">${esc(days.slice(s0, e0 + 1).map((x) => x.atName).find((t) => t && t !== "{AT}") || "{AT}")}</div>` : `<div class="big" style="font-size:11px;display:flex;flex-direction:column;align-items:center"><ha-icon icon="mdi:beach" style="--mdc-icon-size:16px"></ha-icon>CA</div>`) : "<div></div>";
       return wrap(`${head("plain")}${lab}${d.today ? auj : '<div style="min-height:11px"></div>'}`, st);
     }
     if (!d.main) {
@@ -208,7 +256,7 @@ class RotationSaisieCard extends HTMLElement {
     const t = (r.libelle || g.summary), fs = t.length <= 3 ? 15 : t.length <= 5 ? 12.5 : t.length <= 8 ? 10.5 : 9;
     const cme = d.hasCme ? '<span class="cme">CME</span>' : "";
     let low;
-    if (d.needs && d.mate) low = `<div class="mate"><ha-icon icon="mdi:account"></ha-icon>${esc(d.mate)}</div>`;
+    if (d.needs && d.mate) low = `<div class="mate"><ha-icon icon="mdi:account-multiple"></ha-icon>${esc(d.mate)}</div>`;
     else if (d.needs) low = '<div class="mate miss" title="Prénom manquant"><ha-icon icon="mdi:account-question"></ha-icon>?</div>';
     else low = sub(d.sub);
     return wrap(`${head(rest ? "plain" : "solid", cme)}<div class="big" style="font-size:${fs}px;${prov ? "font-style:italic" : ""}">${esc(t)}</div>${low}`,
