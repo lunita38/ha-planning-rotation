@@ -1,6 +1,6 @@
 # Changelog
 
-## À venir
+## 1.3.5
 
 **Onglet Recopie** dans le panneau de réglages : copier ou déplacer les événements d'un calendrier vers un autre, en trois étapes avec un rapport avant toute écriture.
 - Période au choix (cette année, 12 derniers mois, année passée, tout l'historique, dates précises).
