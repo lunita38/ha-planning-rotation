@@ -40,7 +40,7 @@ class RotationPanel extends HTMLElement {
     this._msg = "";
   }
   set hass(h) { const first = !this._hass; this._hass = h; if (first) this._load(); }
-  set narrow(n) { this._narrow = n; }
+  set narrow(n) { const ch = this._narrow !== n; this._narrow = n; if (ch && this._cfg) this._render(); }
   set panel(p) { this._panel = p; }
 
   async _load() {
@@ -78,7 +78,7 @@ class RotationPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>
       :host{display:block;background:var(--primary-background-color);color:var(--primary-text-color);min-height:100vh;font-family:var(--paper-font-body1_-_font-family,Roboto,sans-serif)}
       .wrap{max-width:720px;margin:0 auto;padding:10px 10px 90px}
-      .ban{border-radius:14px;background:linear-gradient(135deg,#546e7a,#6d8791);color:#fff;padding:12px 16px;font-weight:600;font-size:18px;position:relative;overflow:hidden}
+      .menu{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:50%;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;margin:-4px 10px -4px 0;vertical-align:middle;padding:0}.ban{border-radius:14px;background:linear-gradient(135deg,#546e7a,#6d8791);color:#fff;padding:12px 16px;font-weight:600;font-size:18px;position:relative;overflow:hidden}
       .ban small{display:block;font-weight:400;font-size:12px;opacity:.85}
       .ban:after{content:"⚙️";position:absolute;right:12px;top:2px;font-size:40px;opacity:.25}
       .tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
@@ -107,7 +107,7 @@ class RotationPanel extends HTMLElement {
       .warnbox{background:color-mix(in srgb,#e53935 14%,transparent);border:1px solid #e53935;border-radius:10px;padding:8px 10px;margin:10px 0 6px;font-size:13px}.cc{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;vertical-align:middle;margin-right:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border:1px solid var(--divider-color);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--card-background-color)}
       .help{background:color-mix(in srgb,var(--primary-color) 10%,transparent);border-radius:12px;padding:9px 12px;font-size:13px;margin:0 0 8px}.hint{font-size:11px;color:var(--secondary-text-color);margin:3px 2px 0}.msg{margin:8px 2px;font-size:13px;color:var(--primary-color)}
     </style>
-    <div class="wrap"><div class="ban">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div>
+    <div class="wrap"><div class="ban">${this._narrow ? '<button class="menu" data-menu aria-label="Menu de Home Assistant"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2z"/></svg></button>' : ""}Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div>
     <div class="tabs">${tabs.map(([k, l]) => `<span class="tab ${this._tab === k ? "on" : ""}" data-tab="${k}">${l}</span>`).join("")}</div>
     <div class="help">${AIDE[this._tab]}</div>${this._msg ? `<div class="msg">${esc(this._msg)}</div>` : ""}${body}</div>
     ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}`;
@@ -161,6 +161,7 @@ class RotationPanel extends HTMLElement {
 
   _bind() {
     const $ = (s) => this.shadowRoot.querySelectorAll(s), on = (s, f) => $(s).forEach((e) => e.addEventListener("click", () => f(e)));
+    on("[data-menu]", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
     on("[data-tab]", (e) => { this._tab = e.dataset.tab; this._msg = ""; this._render(); });
     on("[data-code]", (e) => { this._confirmDel = false; this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
     on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "", journee: false, debut: "", fin: "" }, isNew: true }; this._render(); });

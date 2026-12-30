@@ -2,6 +2,8 @@
 
 ## À venir
 
+- Panneau : sur téléphone, un bouton menu dans le bandeau rouvre le menu latéral de Home Assistant.
+
 - Panneau : la suppression d'une règle demande maintenant une confirmation (message puis bouton rouge).
 
 - Panneau : le code d'une règle existante peut être renommé (la règle est déplacée sous son nouveau code, sans doublon possible).
