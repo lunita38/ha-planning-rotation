@@ -2,6 +2,8 @@
 
 ## À venir
 
+- Carte de saisie : outil **Déplacer** (comme la gomme) : touche un jour puis un autre pour y déplacer ses codes et prénom ; si le second est occupé, les deux sont échangés.
+- Carte de saisie : **semaines types** (bouton calendrier) : enregistrer une semaine sous un nom (option `modeles`), puis l'appliquer à une autre semaine, qui perd alors ses codes et prénoms. L'annulation reste possible.
 - Carte de saisie : bouton « ↶ Annuler » pendant 12 s après chaque saisie, gomme ou correction (il rétablit les événements tels qu'ils étaient).
 - Panneau, onglet Règles : « Sauvegarder les règles » affiche (à copier) et télécharge règles, seuils, calendriers et prénoms ; « Restaurer une sauvegarde » les recharge (texte collé, vérifié, puis confirmation avant de tout remplacer).
 - Panneau : sur téléphone, un bouton menu dans le bandeau rouvre le menu latéral de Home Assistant.

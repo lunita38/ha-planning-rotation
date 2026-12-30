@@ -24,7 +24,7 @@ Le panneau lit et écrit les mêmes réglages que « Configurer ».
 ## Carte de saisie
 Ajoute la carte `custom:rotation-saisie-card` à un tableau de bord (réinitialiser le cache du frontend après une mise à jour). Option `semaines` (3 à 9, 5 par défaut).
 - **Toucher un jour** : feuille du jour avec ses événements (✎ corriger, 🗑 supprimer), le prénom de la personne associée et l'ajout d'un code.
-- **Mode rapide** : toucher un code de la barre, puis les jours à remplir. La **gomme** vide un jour. Un second appui sur un jour dans les 2 secondes remplace le code qui vient d'y être posé. Après chaque action, un bouton **Annuler** (12 secondes) rétablit les événements. « Terminer » quitte le mode.
+- **Mode rapide** : toucher un code de la barre, puis les jours à remplir. La **gomme** vide un jour. Un second appui sur un jour dans les 2 secondes remplace le code qui vient d'y être posé. Après chaque action, un bouton **Annuler** (12 secondes) rétablit les événements. L'outil **Déplacer** déplace (ou échange) les codes de deux jours. Les **semaines types** enregistrent une semaine et l'appliquent à une autre. « Terminer » quitte le mode.
 - **« + »** : autre événement (réunion, annexe…) dans le calendrier choisi.
 - Pastille orange **?** : un code qui exige un prénom n'en a pas encore (la saisie reste possible).
 - Les jours fériés et vacances sont affichés mais jamais modifiés ; on peut y ajouter des codes.
