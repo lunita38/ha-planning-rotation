@@ -1,5 +1,9 @@
 # Changelog
 
+## À venir
+
+- Onglet Recopie : le choix du calendrier source et cible se fait dans une fenêtre avec recherche, au lieu d'une longue liste (pratique sur mobile avec beaucoup de calendriers).
+
 ## 1.3.5
 
 **Onglet Recopie** dans le panneau de réglages : copier ou déplacer les événements d'un calendrier vers un autre, en trois étapes avec un rapport avant toute écriture.

@@ -118,7 +118,7 @@ class RotationPanel extends HTMLElement {
     <div class="wrap"><div class="ban">${this._narrow ? '<button class="menu" data-menu aria-label="Menu de Home Assistant"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2z"/></svg></button>' : ""}<div class="bt">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div></div>
     <div class="tabs">${tabs.map(([k, l]) => `<span class="tab ${this._tab === k ? "on" : ""}" data-tab="${k}">${l}</span>`).join("")}</div>
     <div class="help">${AIDE[this._tab]}</div>${this._msg ? `<div class="msg">${esc(this._msg)}</div>` : ""}${body}</div>
-    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._backup ? this._backupSheet() : ""}${this._restore ? this._restoreSheet() : ""}`;
+    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._tab === "recopie" && this._rc && this._rc.pick ? this._rcPick() : ""}${this._backup ? this._backupSheet() : ""}${this._restore ? this._restoreSheet() : ""}`;
     this._bind();
   }
 
@@ -211,14 +211,33 @@ class RotationPanel extends HTMLElement {
     const stepper = `<div class="stp"><i class="${st(1)}">${r.step > 1 ? "✓" : 1}</i>Calendriers<s></s><i class="${st(2)}">${r.step > 2 ? "✓" : 2}</i>Période<s></s><i class="${st(3)}">3</i>Rapport</div>`;
     return stepper + (r.step === 1 ? this._rc1(r) : r.step === 2 ? this._rc2(r) : this._rc3(r));
   }
-  _rc1(r) {
-    const cals = Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.")).sort(), col = this._cfg.couleurs_cal || {};
+  _rcCals(key) {
     const ecr = (e) => ((this._hass.states[e].attributes.supported_features || 0) & 1) === 1;
-    const line = (id, key) => `<div class="cal ${r[key] === id ? "on" : ""}" data-rc-cal="${key}|${id}"><i class="dot" style="${col[id] ? "background:" + esc(col[id]) : ""}"></i><b>${esc(this._calName(id))}<small>${esc(id)}</small></b><span class="rad"></span></div>`;
+    return Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.") && (key === "src" || ecr(e))).sort((a, b) => this._calName(a).localeCompare(this._calName(b)));
+  }
+  _rcLine(id, key, r) {
+    const col = this._cfg.couleurs_cal || {};
+    return `<div class="cal ${r[key] === id ? "on" : ""}" data-rc-cal="${key}|${id}"><i class="dot" style="${col[id] ? "background:" + esc(col[id]) : ""}"></i><b>${esc(this._calName(id))}<small>${esc(id)}</small></b><span class="rad"></span></div>`;
+  }
+  _rcPickList(r) {
+    const q = (r.q || "").trim().toLowerCase();
+    const l = this._rcCals(r.pick).filter((e) => !q || (this._calName(e) + " " + e).toLowerCase().includes(q));
+    return l.map((e) => this._rcLine(e, r.pick, r)).join("") || '<p class="sub">Aucun calendrier ne correspond.</p>';
+  }
+  _rcPick() {
+    const r = this._rc;
+    return `<div class="dim" data-rc-closepick></div><div class="sheet"><h3>${r.pick === "src" ? "Copier depuis" : "Vers"}</h3>
+      <input id="rc-q" type="search" placeholder="Rechercher un calendrier…" value="${esc(r.q || "")}" autocomplete="off">
+      <div id="rc-list" style="margin-top:8px;max-height:52vh;overflow:auto">${this._rcPickList(r)}</div>
+      <div class="btn2" data-rc-closepick>Fermer</div></div>`;
+  }
+  _rc1(r) {
+    const col = this._cfg.couleurs_cal || {};
+    const row = (key, titre) => { const id = r[key];
+      return `<div class="grp" style="text-transform:none">${titre}</div><div class="cal on" data-rc-open="${key}"><i class="dot" style="${id && col[id] ? "background:" + esc(col[id]) : ""}"></i><b>${id ? esc(this._calName(id)) : "Choisir un calendrier…"}<small>${id ? esc(id) : this._rcCals(key).length + " disponibles"}</small></b><span class="sub">▾</span></div>`; };
     const ok = r.src && r.dst && r.src !== r.dst;
-    return `<div class="grp" style="text-transform:none">Copier depuis</div>${cals.map((e) => line(e, "src")).join("")}
-      <div class="grp" style="text-transform:none">Vers (calendriers qui acceptent l'écriture)</div>${cals.filter(ecr).map((e) => line(e, "dst")).join("") || '<p class="sub">Aucun calendrier modifiable.</p>'}
-      ${r.src && r.src === r.dst ? '<div class="warnbox">La source et la cible doivent être différentes.</div>' : ""}
+    return row("src", "Copier depuis") + row("dst", "Vers (un calendrier qui accepte l'écriture)")
+      + `${r.src && r.src === r.dst ? '<div class="warnbox">La source et la cible doivent être différentes.</div>' : ""}
       <div class="btn" data-rc-go="2" style="${ok ? "" : "opacity:.45;pointer-events:none"}">Suivant</div>`;
   }
   _rc2(r) {
@@ -300,7 +319,10 @@ class RotationPanel extends HTMLElement {
   }
   _rcBind($, on) {
     const r = this._rcs(), rr = () => { r.err = ""; this._render(); };
-    on("[data-rc-cal]", (e) => { const [k, id] = e.dataset.rcCal.split("|"); r[k] = id; rr(); });
+    on("[data-rc-cal]", (e) => { const [k, id] = e.dataset.rcCal.split("|"); r[k] = id; r.pick = ""; r.q = ""; rr(); });
+    on("[data-rc-open]", (e) => { r.pick = e.dataset.rcOpen; r.q = ""; rr(); });
+    on("[data-rc-closepick]", () => { r.pick = ""; r.q = ""; rr(); });
+    $("#rc-q").forEach((i) => { i.addEventListener("input", () => { r.q = i.value; const l = this.shadowRoot.getElementById("rc-list"); l.innerHTML = this._rcPickList(r); l.querySelectorAll("[data-rc-cal]").forEach((x) => x.addEventListener("click", () => { const [k, id] = x.dataset.rcCal.split("|"); r[k] = id; r.pick = ""; r.q = ""; rr(); })); }); });
     on("[data-rc-go]", (e) => { r.step = Number(e.dataset.rcGo); r.fait = null; rr(); });
     on("[data-rc-set]", (e) => { const [k, v] = e.dataset.rcSet.split("|"); r[k] = v; if (k === "periode" && v === "dates" && !r.d1) { const t = new Date().getFullYear(); r.d1 = t + "-01-01"; r.d2 = t + "-12-31"; } rr(); });
     $("[data-rc-d]").forEach((i) => i.addEventListener("change", () => { r[i.dataset.rcD] = i.value; this._render(); }));
