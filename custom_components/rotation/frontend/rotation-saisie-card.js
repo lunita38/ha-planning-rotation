@@ -69,9 +69,9 @@ class RotationSaisieCard extends HTMLElement {
     return kind === "ferie" ? "#e53935" : this._calColor(cal);
   }
   _isPrenom(e) { return e.prenom_ok && e.all_day && !this._rule(e.summary); }
-  _palette() {
+  _palette(rapide) {
     const r = this._data.regles;
-    return Object.keys(r).filter((k) => !k.endsWith("*") && r[k].mode !== "exclu")
+    return Object.keys(r).filter((k) => !k.endsWith("*") && r[k].mode !== "exclu" && !(rapide && r[k].masque))
       .sort((a, b) => ((r[a].groupe || "~") + a).localeCompare((r[b].groupe || "~") + b, "fr"));
   }
 
@@ -209,7 +209,7 @@ class RotationSaisieCard extends HTMLElement {
     if (!d) { root.innerHTML = `<style>${this._css()}</style><ha-card><div class="pad">${esc(this._toast) || "Chargement…"}</div></ha-card>`; return; }
     const today = iso(new Date());
     const mois = addDays(this._start, 14).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
-    const pal = this._palette();
+    const pal = this._palette(true);
     const act = this._active;
     const chipHtml = (k) => `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="${esc(this._pill(k))}">${esc(d.regles[k].libelle || k)}</button>`;
     let h = `<style>${this._css()}</style><ha-card>

@@ -61,6 +61,8 @@ Un seul choix par ouverture de l'écran.
   - **Famille** : garde, repos, autre ou annexe (heures informatives) ;
   - **Couleur** facultative, **nom affiché** et **groupe** de l'année facultatifs ;
   - **Rôle particulier** : forfait à part, congé, arrêt ou repos collé aux congés. Les rôles congé et arrêt dessinent les bandes de la grille et leurs totaux ;
+  - **Identique à un autre code** : deux codes pour la même chose (ex. un ancien et un nouveau nom). S'ils tombent le même jour, ils ne sont comptés qu'une fois : même forfait, ou même événement aux mêmes horaires.
+  - **Masquer de la saisie rapide** : le code n'apparaît plus dans la barre de la saisie rapide (il reste dans la fenêtre du jour et est toujours compté).
   - **Prénom obligatoire**, **cumulable** avec un autre code le même jour, **calendrier d'écriture**, et **horaires de saisie** (heure de début et de fin, ou « toute la journée »), pour la saisie.
 
 Chaque champ a une explication sous lui dans l'écran.

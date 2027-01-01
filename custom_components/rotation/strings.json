@@ -86,7 +86,9 @@
           "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
           "journee": "Toute la journée (événement sans heures)",
           "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
-          "fin": "Heure de fin HH:MM (facultatif)"
+          "fin": "Heure de fin HH:MM (facultatif)",
+          "masque": "Masquer de la saisie rapide",
+          "meme_que": "Identique à un autre code (facultatif)"
         },
         "data_description": {
           "code": "Titre exact de l'événement dans le calendrier, sans tenir compte des majuscules. Un code qui finit par * vaut pour tous ceux qui commencent ainsi.",
@@ -103,7 +105,9 @@
           "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
           "journee": "Toute la journée (événement sans heures)",
           "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
-          "fin": "Heure de fin HH:MM (facultatif)"
+          "fin": "Heure de fin HH:MM (facultatif)",
+          "masque": "Masquer de la saisie rapide",
+          "meme_que": "Identique à un autre code (facultatif)"
         }
       },
       "regle_modifier": {
@@ -128,7 +132,9 @@
           "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
           "journee": "Toute la journée (événement sans heures)",
           "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
-          "fin": "Heure de fin HH:MM (facultatif)"
+          "fin": "Heure de fin HH:MM (facultatif)",
+          "masque": "Masquer de la saisie rapide",
+          "meme_que": "Identique à un autre code (facultatif)"
         },
         "data_description": {
           "mode": "Durée : les heures sont celles de l'événement. Forfait : un nombre d'heures fixe par jour. Aucune heure : l'événement est affiché mais ne compte pas. Ignoré : comme s'il n'existait pas.",
@@ -144,7 +150,9 @@
           "calendrier": "Calendrier où écrire ce code (vide = calendrier de saisie par défaut)",
           "journee": "Toute la journée (événement sans heures)",
           "debut": "Heure de début HH:MM (facultatif, sinon déduite du calendrier)",
-          "fin": "Heure de fin HH:MM (facultatif)"
+          "fin": "Heure de fin HH:MM (facultatif)",
+          "masque": "Masquer de la saisie rapide",
+          "meme_que": "Identique à un autre code (facultatif)"
         }
       },
       "regle_supprimer": {

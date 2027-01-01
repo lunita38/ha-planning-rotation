@@ -2,6 +2,8 @@
 
 ## À venir
 
+- Règles : nouveau réglage « Identique à un autre code » (`meme_que`) : deux codes pour la même chose ne sont comptés qu'une fois le même jour (forfait commun, ou même événement aux mêmes horaires). Disponible dans le panneau et dans « Configurer ».
+- Règles : nouveau réglage « Masquer de la saisie rapide » : le code disparaît de la barre de saisie rapide mais reste dans la fenêtre du jour.
 - Carte de saisie : ‹ et › avancent d'une semaine, « et » d'une période entière (comme avant).
 - Onglet Recopie : le choix du calendrier source et cible se fait dans une fenêtre avec recherche, au lieu d'une longue liste (pratique sur mobile avec beaucoup de calendriers).
 
