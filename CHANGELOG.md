@@ -2,6 +2,7 @@
 
 ## À venir
 
+- Carte de saisie : ‹ et › avancent d'une semaine, « et » d'une période entière (comme avant).
 - Onglet Recopie : le choix du calendrier source et cible se fait dans une fenêtre avec recherche, au lieu d'une longue liste (pratique sur mobile avec beaucoup de calendriers).
 
 ## 1.3.5
