@@ -93,6 +93,7 @@ class RotationPanel extends HTMLElement {
       .r b{flex:1;font-weight:500}.r small{display:block;color:var(--secondary-text-color);font-size:11px;font-weight:400}
       .dot{width:12px;height:12px;border-radius:6px;flex:none;background:var(--secondary-text-color)}
       .pill{font-size:10px;border-radius:9px;padding:2px 7px;background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:var(--primary-color)}
+      .r.al{margin-left:18px;border-style:dashed}.pill.lnk{cursor:pointer;text-decoration:underline}
       .pill.o{background:color-mix(in srgb,#e08a00 20%,transparent);color:#c07000}
       .sub{color:var(--secondary-text-color);font-size:13px}
       .fab{position:fixed;right:18px;bottom:18px;width:54px;height:54px;border-radius:27px;background:var(--primary-color);color:#fff;font-size:30px;text-align:center;line-height:52px;cursor:pointer}
@@ -124,13 +125,27 @@ class RotationPanel extends HTMLElement {
     this._bind();
   }
 
-  _rules() {
-    const rules = this._cfg.regles, groups = {};
-    Object.entries(rules).forEach(([code, r]) => { (groups[r.groupe || r.famille || "Autres"] = groups[r.groupe || r.famille || "Autres"] || []).push([code, r]); });
-    return Object.keys(groups).sort().map((g) => `<div class="grp">${esc(g)}</div>` + groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([code, r]) => `
-      <div class="r" data-code="${esc(code)}"><i class="dot" style="${r.couleur ? "background:" + esc(r.couleur) : ""}"></i>
+  _ruleRow(code, r, nested) {
+    return `
+      <div class="r ${nested ? "al" : ""}" data-code="${esc(code)}">${nested ? '<span class="sub">↳</span>' : ""}<i class="dot" style="${r.couleur ? "background:" + esc(r.couleur) : ""}"></i>
       <b>${esc(r.libelle || code)}<small>${esc((MODES.find((m) => m[0] === r.mode) || [])[1] || r.mode)}${r.mode === "forfait" ? " · " + r.heures + " h" : ""}${r.role ? " · " + esc((ROLES.find((x) => x[0] === r.role) || [])[1]) : ""}${r.calendrier ? " · écrit dans " + esc(this._calName(r.calendrier)) : ""}</small></b>
-      ${r.masque ? '<span class="pill">masqué</span>' : ""}${r.meme_que ? `<span class="pill">= ${esc(r.meme_que)}</span>` : ""}${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}${r.journee ? '<span class="pill">journée</span>' : r.debut && r.fin ? `<span class="pill">${esc(r.debut)}–${esc(r.fin)}</span>` : ""}</div>`).join("")).join("") || '<p class="sub">Aucune règle.</p>';
+      ${r.meme_que ? `<span class="pill lnk" data-goto="${esc(r.meme_que)}">= ${esc(r.meme_que)}</span>` : ""}${r.masque ? '<span class="pill">masqué</span>' : ""}${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}${r.journee ? '<span class="pill">journée</span>' : r.debut && r.fin ? `<span class="pill">${esc(r.debut)}–${esc(r.fin)}</span>` : ""}</div>`;
+  }
+
+  _rules() {
+    const rules = this._cfg.regles, groups = {}, enfants = {}, alias = new Set();
+    // un code « identique à » un autre s'affiche juste sous celui-ci (sauf référence introuvable ou circulaire)
+    Object.entries(rules).forEach(([code, r]) => {
+      const ref = r.meme_que;
+      if (!ref || ref === code || !rules[ref]) return;
+      let x = ref, n = 0;
+      while (x && rules[x] && rules[x].meme_que && n++ < 20) { x = rules[x].meme_que; if (x === code) break; }
+      if (x === code) return;
+      alias.add(code); (enfants[ref] = enfants[ref] || []).push(code);
+    });
+    Object.entries(rules).forEach(([code, r]) => { if (!alias.has(code)) (groups[r.groupe || r.famille || "Autres"] = groups[r.groupe || r.famille || "Autres"] || []).push([code, r]); });
+    const tree = (code, r, seen) => this._ruleRow(code, r, seen.size > 0) + (enfants[code] || []).filter((c) => !seen.has(c)).sort().map((c) => tree(c, rules[c], new Set([...seen, code, c]))).join("");
+    return Object.keys(groups).sort().map((g) => `<div class="grp">${esc(g)}</div>` + groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([code, r]) => tree(code, r, new Set())).join("")).join("") || '<p class="sub">Aucune règle.</p>';
   }
 
   _cals() {
@@ -378,7 +393,11 @@ class RotationPanel extends HTMLElement {
     this._rcBind($, on);
     on("[data-menu]", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
     on("[data-tab]", (e) => { this._tab = e.dataset.tab; this._msg = ""; this._render(); });
-    on("[data-code]", (e) => { this._confirmDel = false; this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
+    // un tap sur la pastille « = CODE » ouvre la règle de référence, ailleurs sur la ligne la règle elle-même
+    $("[data-code]").forEach((el) => el.addEventListener("click", (ev) => {
+      const g = ev.target.closest("[data-goto]"), code = g && this._cfg.regles[g.dataset.goto] ? g.dataset.goto : el.dataset.code;
+      this._confirmDel = false; this._edit = { code, rule: { ...this._cfg.regles[code] }, isNew: false }; this._render();
+    }));
     on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "", journee: false, debut: "", fin: "", meme_que: "", masque: false }, isNew: true }; this._render(); });
     on("[data-close]", () => { this._edit = null; this._confirmDel = false; this._render(); });
     on("[data-ok]", () => this._okRule());
