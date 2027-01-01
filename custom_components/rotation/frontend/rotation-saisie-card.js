@@ -69,9 +69,9 @@ class RotationSaisieCard extends HTMLElement {
     return kind === "ferie" ? "#e53935" : this._calColor(cal);
   }
   _isPrenom(e) { return e.prenom_ok && e.all_day && !this._rule(e.summary); }
-  _palette() {
+  _palette(rapide) {
     const r = this._data.regles;
-    return Object.keys(r).filter((k) => !k.endsWith("*") && r[k].mode !== "exclu")
+    return Object.keys(r).filter((k) => !k.endsWith("*") && r[k].mode !== "exclu" && !(rapide && r[k].masque))
       .sort((a, b) => ((r[a].groupe || "~") + a).localeCompare((r[b].groupe || "~") + b, "fr"));
   }
 
@@ -209,12 +209,12 @@ class RotationSaisieCard extends HTMLElement {
     if (!d) { root.innerHTML = `<style>${this._css()}</style><ha-card><div class="pad">${esc(this._toast) || "Chargement…"}</div></ha-card>`; return; }
     const today = iso(new Date());
     const mois = addDays(this._start, 14).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
-    const pal = this._palette();
+    const pal = this._palette(true);
     const act = this._active;
     const chipHtml = (k) => `<button class="sol ${act && act.code === k ? "on" : ""}" data-code="${esc(k)}" style="${esc(this._pill(k))}">${esc(d.regles[k].libelle || k)}</button>`;
     let h = `<style>${this._css()}</style><ha-card>
-      <div class="head"><button class="ic" data-a="prev">‹</button><div class="ttl">${esc(mois)}</div>
-        <button class="ic" data-a="next">›</button><button class="chip sm" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
+      <div class="head"><button class="ic" data-a="prevp" aria-label="Période précédente">«</button><button class="ic" data-a="prev" aria-label="Semaine précédente">‹</button><div class="ttl">${esc(mois)}</div>
+        <button class="ic" data-a="next" aria-label="Semaine suivante">›</button><button class="ic" data-a="nextp" aria-label="Période suivante">»</button><button class="chip sm" data-a="today">Aujourd'hui</button><button class="plus" data-a="add" title="Autre événement">＋</button></div>
       <div class="grid">${this._headHtml(today)}`;
     this._bands = this._computeBands();
     const days = [];
@@ -490,8 +490,10 @@ class RotationSaisieCard extends HTMLElement {
     on('[data-a="move"]', () => { this._active = this._active && this._active.type === "move" ? null : { type: "move", src: null }; this._toast = this._active ? "Touche le jour à déplacer, puis le jour de destination (s'il est occupé, les deux sont échangés)." : ""; this._render(); });
     on('[data-a="gomme"]', () => { this._active = this._active && this._active.type === "gomme" ? null : { type: "gomme" }; this._render(); });
     on('[data-a="stop"]', () => { this._active = null; this._render(); });
-    on('[data-a="prev"]', () => nav(-(this._weeks - 1)));
-    on('[data-a="next"]', () => nav(this._weeks - 1));
+    on('[data-a="prevp"]', () => nav(-(this._weeks - 1)));
+    on('[data-a="nextp"]', () => nav(this._weeks - 1));
+    on('[data-a="prev"]', () => nav(-1));
+    on('[data-a="next"]', () => nav(1));
     on('[data-a="today"]', () => { this._start = monday(new Date()); this._data = null; this._render(); this._load(); });
     on('[data-a="add"]', () => { this._sheet = { type: "form", jour: iso(new Date()) }; this._render(); });
     on('[data-a="addday"]', () => { this._sheet = { type: "form", jour: this._sheet.jour }; this._render(); });
@@ -549,7 +551,7 @@ class RotationSaisieCard extends HTMLElement {
     .mate.miss{background:#fb8c00;color:#fff}
     .qq{margin-left:auto;background:#fb8c00;color:#fff;border-radius:50%;width:15px;height:15px;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
     .ev{display:block;background:color-mix(in srgb,var(--c) 30%,transparent);border-left:3px solid var(--c);border-radius:4px;font-size:10px;line-height:1.25;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ev.big{display:inline-block;font-size:13px;padding:2px 6px;max-width:100%}
-    .chip.sm{padding:3px 9px;font-size:12px}.head{padding:0 2px 4px}.ic{font-size:20px;padding:0 8px}.plus{width:30px;height:30px;font-size:19px}
+    .chip.sm{padding:3px 9px;font-size:12px}.head{padding:0 2px 4px}.ic{font-size:20px;padding:0 5px}.plus{width:30px;height:30px;font-size:19px}
     .tools{display:flex;align-items:center;gap:8px;padding:6px 4px 2px}
     .gom{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--divider-color);background:color-mix(in srgb,var(--primary-text-color) 8%,var(--card-background-color));color:var(--primary-text-color);padding:0;flex:none}
     .gom ha-icon{--mdc-icon-size:21px}.gom.on{background:var(--primary-text-color);color:var(--card-background-color);box-shadow:0 0 0 2px var(--card-background-color),0 0 0 4px var(--primary-color)}

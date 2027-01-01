@@ -50,6 +50,8 @@ class Rule:
     journee: bool = False    # saisie : événement sur toute la journée
     debut: str = ""          # saisie : heure de début HH:MM (vide = déduite du calendrier)
     fin: str = ""            # saisie : heure de fin HH:MM (si elle précède le début, le lendemain)
+    masque: bool = False     # saisie : code masqué de la barre de saisie rapide (reste dans la fenêtre du jour)
+    meme_que: str = ""       # code d'une autre règle désignant la même chose : jamais compté deux fois le même jour
 
 
 # Une clé qui finit par « * » est un préfixe (« ARRET* » vaut pour « ARRET 1 », « ARRET 2 »…).
@@ -67,6 +69,12 @@ class Settings:
     night_from: int = 21
     night_to: int = 6
     rules: dict = field(default_factory=lambda: dict(DEFAULT_RULES))
+
+    def equiv(self, raw: str) -> str:
+        """Code « de référence » : celui de la règle dont ce code est une variante (`meme_que`), sinon lui-même."""
+        up = canon(raw)
+        r = self.rule_for(up, str(raw))
+        return canon(r.meme_que) if r is not None and r.meme_que else up
 
     def rule_for(self, up: str, raw: str) -> Rule | None:
         r = self.rules.get(up)
@@ -99,7 +107,7 @@ def settings_from_dict(d: dict | None) -> Settings:
             str(v.get("groupe", "") or ""), str(v.get("libelle", "") or ""),
             bool(v.get("prenom", False)), bool(v.get("cumulable", False)),
             str(v.get("calendrier", "") or ""), bool(v.get("journee", False)),
-            _hhmm(v.get("debut")), _hhmm(v.get("fin"))) for k, v in rules.items()}
+            _hhmm(v.get("debut")), _hhmm(v.get("fin")), bool(v.get("masque", False)), str(v.get("meme_que", "") or "").strip()) for k, v in rules.items()}
     return replace(base, **kw)
 
 
@@ -282,7 +290,7 @@ def compute(events: list[dict], first: str, last: str, settings: Settings | None
 
     seen: set[tuple] = set()
     for ev in events:
-        sig = (ev["src"], ev.get("summary"), repr(ev.get("start")), repr(ev.get("end")))
+        sig = (ev["src"], st.equiv(str(ev.get("summary") or "").strip()), repr(ev.get("start")), repr(ev.get("end")))
         if sig in seen:
             continue
         seen.add(sig)
@@ -313,6 +321,8 @@ def compute(events: list[dict], first: str, last: str, settings: Settings | None
                 continue
             if rule is not None and rule.mode == "forfait":
                 key = rule_key(up, raw)
+                if rule.meme_que:
+                    key = canon(rule.meme_que)  # deux codes pour la même chose : une seule ligne par jour
                 span = []
                 if all_day:
                     for i in range(61):
@@ -466,11 +476,12 @@ def bands(events: list[dict], monday: str, weeks: int = 4, settings: Settings | 
 
     Port de la grille : renvoie {jour: 'at'|'ca'} pour les jours de la plage affichée.
     """
+    st = settings or Settings()
     garde: dict[str, list[dict]] = {}
     fer: dict[str, str] = {}
     seen: set[tuple] = set()
     for ev in events:
-        sig = (ev["src"], ev.get("summary"), repr(ev.get("start")), repr(ev.get("end")))
+        sig = (ev["src"], st.equiv(str(ev.get("summary") or "").strip()), repr(ev.get("start")), repr(ev.get("end")))
         if sig in seen:
             continue
         seen.add(sig)

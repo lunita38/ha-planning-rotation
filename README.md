@@ -23,7 +23,7 @@ Réservé aux administrateurs. Tous les réglages sur un seul écran, avec une e
 Le panneau lit et écrit les mêmes réglages que « Configurer ».
 
 ## Carte de saisie
-Ajoute la carte `custom:rotation-saisie-card` à un tableau de bord (réinitialiser le cache du frontend après une mise à jour). Option `semaines` (3 à 9, 5 par défaut).
+Ajoute la carte `custom:rotation-saisie-card` à un tableau de bord (réinitialiser le cache du frontend après une mise à jour). Option `semaines` (3 à 9, 5 par défaut). Navigation : ‹ et › avancent d'une semaine, « et » d'une période entière.
 - **Toucher un jour** : feuille du jour avec ses événements (✎ corriger, 🗑 supprimer), le prénom de la personne associée et l'ajout d'un code.
 - **Mode rapide** : toucher un code de la barre, puis les jours à remplir. La **gomme** vide un jour. Un second appui sur un jour dans les 2 secondes remplace le code qui vient d'y être posé. Après chaque action, un bouton **Annuler** (12 secondes) rétablit les événements. L'outil **Déplacer** déplace (ou échange) les codes de deux jours. Les **semaines types** enregistrent une semaine et l'appliquent à une autre. « Terminer » quitte le mode.
 - **« + »** : autre événement (réunion, annexe…) dans le calendrier choisi.
@@ -61,6 +61,8 @@ Un seul choix par ouverture de l'écran.
   - **Famille** : garde, repos, autre ou annexe (heures informatives) ;
   - **Couleur** facultative, **nom affiché** et **groupe** de l'année facultatifs ;
   - **Rôle particulier** : forfait à part, congé, arrêt ou repos collé aux congés. Les rôles congé et arrêt dessinent les bandes de la grille et leurs totaux ;
+  - **Identique à un autre code** : deux codes pour la même chose (ex. un ancien et un nouveau nom). S'ils tombent le même jour, ils ne sont comptés qu'une fois : même forfait, ou même événement aux mêmes horaires.
+  - **Masquer de la saisie rapide** : le code n'apparaît plus dans la barre de la saisie rapide (il reste dans la fenêtre du jour et est toujours compté).
   - **Prénom obligatoire**, **cumulable** avec un autre code le même jour, **calendrier d'écriture**, et **horaires de saisie** (heure de début et de fin, ou « toute la journée »), pour la saisie.
 
 Chaque champ a une explication sous lui dans l'écran.

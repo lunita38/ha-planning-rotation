@@ -26,6 +26,8 @@ const HINT = {
   debut: "Heure de début proposée à la saisie. Vide : déduite de ce qui existe déjà dans ton calendrier.",
   fin: "Heure de fin (si elle est avant le début, c'est le lendemain : ex. 20:00 → 08:00).",
   journee: "L'événement est écrit sur toute la journée, sans heures. Début et fin sont alors ignorés.",
+  meme: "Pour changer de code sans casser l'historique : si ce code et celui choisi tombent le même jour, ils ne sont comptés qu'une fois (même forfait, ou même événement aux mêmes horaires).",
+  masque: "Le code n'apparaît plus dans la barre de la saisie rapide. Il reste proposé dans la fenêtre du jour et continue d'être compté.",
   cumulable: "Peut s'ajouter à un autre code le même jour (ex. FORFAIT, REUNION). Sinon, un seul code par jour.",
 };
 const hint = (k) => `<div class="hint">${HINT[k]}</div>`;
@@ -91,6 +93,7 @@ class RotationPanel extends HTMLElement {
       .r b{flex:1;font-weight:500}.r small{display:block;color:var(--secondary-text-color);font-size:11px;font-weight:400}
       .dot{width:12px;height:12px;border-radius:6px;flex:none;background:var(--secondary-text-color)}
       .pill{font-size:10px;border-radius:9px;padding:2px 7px;background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:var(--primary-color)}
+      .r.al{margin-left:18px;border-style:dashed}.pill.lnk{cursor:pointer;text-decoration:underline}
       .pill.o{background:color-mix(in srgb,#e08a00 20%,transparent);color:#c07000}
       .sub{color:var(--secondary-text-color);font-size:13px}
       .fab{position:fixed;right:18px;bottom:18px;width:54px;height:54px;border-radius:27px;background:var(--primary-color);color:#fff;font-size:30px;text-align:center;line-height:52px;cursor:pointer}
@@ -118,17 +121,31 @@ class RotationPanel extends HTMLElement {
     <div class="wrap"><div class="ban">${this._narrow ? '<button class="menu" data-menu aria-label="Menu de Home Assistant"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2z"/></svg></button>' : ""}<div class="bt">Rotation · Réglages<small>${nr} règles · calendriers, seuils et prénoms</small></div></div>
     <div class="tabs">${tabs.map(([k, l]) => `<span class="tab ${this._tab === k ? "on" : ""}" data-tab="${k}">${l}</span>`).join("")}</div>
     <div class="help">${AIDE[this._tab]}</div>${this._msg ? `<div class="msg">${esc(this._msg)}</div>` : ""}${body}</div>
-    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._backup ? this._backupSheet() : ""}${this._restore ? this._restoreSheet() : ""}`;
+    ${this._tab === "regles" && c ? `<div class="fab" data-add>+</div>` : ""}${this._edit ? this._sheet() : ""}${this._tab === "recopie" && this._rc && this._rc.pick ? this._rcPick() : ""}${this._backup ? this._backupSheet() : ""}${this._restore ? this._restoreSheet() : ""}`;
     this._bind();
   }
 
-  _rules() {
-    const rules = this._cfg.regles, groups = {};
-    Object.entries(rules).forEach(([code, r]) => { (groups[r.groupe || r.famille || "Autres"] = groups[r.groupe || r.famille || "Autres"] || []).push([code, r]); });
-    return Object.keys(groups).sort().map((g) => `<div class="grp">${esc(g)}</div>` + groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([code, r]) => `
-      <div class="r" data-code="${esc(code)}"><i class="dot" style="${r.couleur ? "background:" + esc(r.couleur) : ""}"></i>
+  _ruleRow(code, r, nested) {
+    return `
+      <div class="r ${nested ? "al" : ""}" data-code="${esc(code)}">${nested ? '<span class="sub">↳</span>' : ""}<i class="dot" style="${r.couleur ? "background:" + esc(r.couleur) : ""}"></i>
       <b>${esc(r.libelle || code)}<small>${esc((MODES.find((m) => m[0] === r.mode) || [])[1] || r.mode)}${r.mode === "forfait" ? " · " + r.heures + " h" : ""}${r.role ? " · " + esc((ROLES.find((x) => x[0] === r.role) || [])[1]) : ""}${r.calendrier ? " · écrit dans " + esc(this._calName(r.calendrier)) : ""}</small></b>
-      ${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}${r.journee ? '<span class="pill">journée</span>' : r.debut && r.fin ? `<span class="pill">${esc(r.debut)}–${esc(r.fin)}</span>` : ""}</div>`).join("")).join("") || '<p class="sub">Aucune règle.</p>';
+      ${r.meme_que ? `<span class="pill lnk" data-goto="${esc(r.meme_que)}">= ${esc(r.meme_que)}</span>` : ""}${r.masque ? '<span class="pill">masqué</span>' : ""}${r.prenom ? '<span class="pill o">prénom</span>' : ""}${r.cumulable ? '<span class="pill">cumulable</span>' : ""}${r.journee ? '<span class="pill">journée</span>' : r.debut && r.fin ? `<span class="pill">${esc(r.debut)}–${esc(r.fin)}</span>` : ""}</div>`;
+  }
+
+  _rules() {
+    const rules = this._cfg.regles, groups = {}, enfants = {}, alias = new Set();
+    // un code « identique à » un autre s'affiche juste sous celui-ci (sauf référence introuvable ou circulaire)
+    Object.entries(rules).forEach(([code, r]) => {
+      const ref = r.meme_que;
+      if (!ref || ref === code || !rules[ref]) return;
+      let x = ref, n = 0;
+      while (x && rules[x] && rules[x].meme_que && n++ < 20) { x = rules[x].meme_que; if (x === code) break; }
+      if (x === code) return;
+      alias.add(code); (enfants[ref] = enfants[ref] || []).push(code);
+    });
+    Object.entries(rules).forEach(([code, r]) => { if (!alias.has(code)) (groups[r.groupe || r.famille || "Autres"] = groups[r.groupe || r.famille || "Autres"] || []).push([code, r]); });
+    const tree = (code, r, seen) => this._ruleRow(code, r, seen.size > 0) + (enfants[code] || []).filter((c) => !seen.has(c)).sort().map((c) => tree(c, rules[c], new Set([...seen, code, c]))).join("");
+    return Object.keys(groups).sort().map((g) => `<div class="grp">${esc(g)}</div>` + groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([code, r]) => tree(code, r, new Set())).join("")).join("") || '<p class="sub">Aucune règle.</p>';
   }
 
   _cals() {
@@ -162,8 +179,9 @@ class RotationPanel extends HTMLElement {
       <div class="row"><div><label>Groupe</label><input id="f-groupe" value="${esc(r.groupe)}">${hint("groupe")}</div><div><label>Nom affiché</label><input id="f-libelle" value="${esc(r.libelle)}">${hint("libelle")}</div></div>
       <div class="row"><div><label>Couleur</label><input id="f-couleur" type="color" value="${/^#[0-9a-f]{6}$/i.test(r.couleur || "") ? r.couleur : "#9e9e9e"}">${hint("couleur")}</div><div><label>Calendrier d'écriture</label>${sel("f-cal", cals, r.calendrier || "")}${hint("cal")}</div></div>
       <div class="row"><div><label>Début</label><input id="f-debut" type="time" value="${esc(r.debut || "")}"${r.journee ? " disabled" : ""}>${hint("debut")}</div><div><label>Fin</label><input id="f-fin" type="time" value="${esc(r.fin || "")}"${r.journee ? " disabled" : ""}>${hint("fin")}</div></div>
+      <label>Identique à un autre code</label><select id="f-meme"><option value="">— Non —</option>${Object.keys(this._cfg.regles).filter((k) => k !== code).sort().map((k) => `<option ${k === r.meme_que ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>${hint("meme")}
       ${sw("f-journee", "Toute la journée (sans heures)", r.journee, "journee")}
-      ${sw("f-prime", "Compte pour les primes", r.prime, "prime")}${sw("f-prenom", "Prénom de la collègue obligatoire", r.prenom, "prenom")}${sw("f-cumulable", "Cumulable avec un autre code le même jour", r.cumulable, "cumulable")}
+      ${sw("f-prime", "Compte pour les primes", r.prime, "prime")}${sw("f-prenom", "Prénom de la collègue obligatoire", r.prenom, "prenom")}${sw("f-cumulable", "Cumulable avec un autre code le même jour", r.cumulable, "cumulable")}${sw("f-masque", "Masquer de la saisie rapide", r.masque, "masque")}
       <div class="btn" data-ok>Enregistrer</div>${isNew ? "" : this._confirmDel ? `<div class="warnbox">Supprimer définitivement la règle « ${esc(code)} » ? Les événements déjà écrits dans ton agenda ne sont pas touchés, mais ils ne seront plus comptés.</div><div class="btn red" data-del-ok>Oui, supprimer la règle</div>` : '<div class="btn2 red" data-del>Supprimer cette règle</div>'}<div class="btn2" data-close>Annuler</div></div>`;
   }
 
@@ -211,14 +229,33 @@ class RotationPanel extends HTMLElement {
     const stepper = `<div class="stp"><i class="${st(1)}">${r.step > 1 ? "✓" : 1}</i>Calendriers<s></s><i class="${st(2)}">${r.step > 2 ? "✓" : 2}</i>Période<s></s><i class="${st(3)}">3</i>Rapport</div>`;
     return stepper + (r.step === 1 ? this._rc1(r) : r.step === 2 ? this._rc2(r) : this._rc3(r));
   }
-  _rc1(r) {
-    const cals = Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.")).sort(), col = this._cfg.couleurs_cal || {};
+  _rcCals(key) {
     const ecr = (e) => ((this._hass.states[e].attributes.supported_features || 0) & 1) === 1;
-    const line = (id, key) => `<div class="cal ${r[key] === id ? "on" : ""}" data-rc-cal="${key}|${id}"><i class="dot" style="${col[id] ? "background:" + esc(col[id]) : ""}"></i><b>${esc(this._calName(id))}<small>${esc(id)}</small></b><span class="rad"></span></div>`;
+    return Object.keys(this._hass.states).filter((e) => e.startsWith("calendar.") && (key === "src" || ecr(e))).sort((a, b) => this._calName(a).localeCompare(this._calName(b)));
+  }
+  _rcLine(id, key, r) {
+    const col = this._cfg.couleurs_cal || {};
+    return `<div class="cal ${r[key] === id ? "on" : ""}" data-rc-cal="${key}|${id}"><i class="dot" style="${col[id] ? "background:" + esc(col[id]) : ""}"></i><b>${esc(this._calName(id))}<small>${esc(id)}</small></b><span class="rad"></span></div>`;
+  }
+  _rcPickList(r) {
+    const q = (r.q || "").trim().toLowerCase();
+    const l = this._rcCals(r.pick).filter((e) => !q || (this._calName(e) + " " + e).toLowerCase().includes(q));
+    return l.map((e) => this._rcLine(e, r.pick, r)).join("") || '<p class="sub">Aucun calendrier ne correspond.</p>';
+  }
+  _rcPick() {
+    const r = this._rc;
+    return `<div class="dim" data-rc-closepick></div><div class="sheet"><h3>${r.pick === "src" ? "Copier depuis" : "Vers"}</h3>
+      <input id="rc-q" type="search" placeholder="Rechercher un calendrier…" value="${esc(r.q || "")}" autocomplete="off">
+      <div id="rc-list" style="margin-top:8px;max-height:52vh;overflow:auto">${this._rcPickList(r)}</div>
+      <div class="btn2" data-rc-closepick>Fermer</div></div>`;
+  }
+  _rc1(r) {
+    const col = this._cfg.couleurs_cal || {};
+    const row = (key, titre) => { const id = r[key];
+      return `<div class="grp" style="text-transform:none">${titre}</div><div class="cal on" data-rc-open="${key}"><i class="dot" style="${id && col[id] ? "background:" + esc(col[id]) : ""}"></i><b>${id ? esc(this._calName(id)) : "Choisir un calendrier…"}<small>${id ? esc(id) : this._rcCals(key).length + " disponibles"}</small></b><span class="sub">▾</span></div>`; };
     const ok = r.src && r.dst && r.src !== r.dst;
-    return `<div class="grp" style="text-transform:none">Copier depuis</div>${cals.map((e) => line(e, "src")).join("")}
-      <div class="grp" style="text-transform:none">Vers (calendriers qui acceptent l'écriture)</div>${cals.filter(ecr).map((e) => line(e, "dst")).join("") || '<p class="sub">Aucun calendrier modifiable.</p>'}
-      ${r.src && r.src === r.dst ? '<div class="warnbox">La source et la cible doivent être différentes.</div>' : ""}
+    return row("src", "Copier depuis") + row("dst", "Vers (un calendrier qui accepte l'écriture)")
+      + `${r.src && r.src === r.dst ? '<div class="warnbox">La source et la cible doivent être différentes.</div>' : ""}
       <div class="btn" data-rc-go="2" style="${ok ? "" : "opacity:.45;pointer-events:none"}">Suivant</div>`;
   }
   _rc2(r) {
@@ -300,7 +337,10 @@ class RotationPanel extends HTMLElement {
   }
   _rcBind($, on) {
     const r = this._rcs(), rr = () => { r.err = ""; this._render(); };
-    on("[data-rc-cal]", (e) => { const [k, id] = e.dataset.rcCal.split("|"); r[k] = id; rr(); });
+    on("[data-rc-cal]", (e) => { const [k, id] = e.dataset.rcCal.split("|"); r[k] = id; r.pick = ""; r.q = ""; rr(); });
+    on("[data-rc-open]", (e) => { r.pick = e.dataset.rcOpen; r.q = ""; rr(); });
+    on("[data-rc-closepick]", () => { r.pick = ""; r.q = ""; rr(); });
+    $("#rc-q").forEach((i) => { i.addEventListener("input", () => { r.q = i.value; const l = this.shadowRoot.getElementById("rc-list"); l.innerHTML = this._rcPickList(r); l.querySelectorAll("[data-rc-cal]").forEach((x) => x.addEventListener("click", () => { const [k, id] = x.dataset.rcCal.split("|"); r[k] = id; r.pick = ""; r.q = ""; rr(); })); }); });
     on("[data-rc-go]", (e) => { r.step = Number(e.dataset.rcGo); r.fait = null; rr(); });
     on("[data-rc-set]", (e) => { const [k, v] = e.dataset.rcSet.split("|"); r[k] = v; if (k === "periode" && v === "dates" && !r.d1) { const t = new Date().getFullYear(); r.d1 = t + "-01-01"; r.d2 = t + "-12-31"; } rr(); });
     $("[data-rc-d]").forEach((i) => i.addEventListener("change", () => { r[i.dataset.rcD] = i.value; this._render(); }));
@@ -353,8 +393,12 @@ class RotationPanel extends HTMLElement {
     this._rcBind($, on);
     on("[data-menu]", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
     on("[data-tab]", (e) => { this._tab = e.dataset.tab; this._msg = ""; this._render(); });
-    on("[data-code]", (e) => { this._confirmDel = false; this._edit = { code: e.dataset.code, rule: { ...this._cfg.regles[e.dataset.code] }, isNew: false }; this._render(); });
-    on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "", journee: false, debut: "", fin: "" }, isNew: true }; this._render(); });
+    // un tap sur la pastille « = CODE » ouvre la règle de référence, ailleurs sur la ligne la règle elle-même
+    $("[data-code]").forEach((el) => el.addEventListener("click", (ev) => {
+      const g = ev.target.closest("[data-goto]"), code = g && this._cfg.regles[g.dataset.goto] ? g.dataset.goto : el.dataset.code;
+      this._confirmDel = false; this._edit = { code, rule: { ...this._cfg.regles[code] }, isNew: false }; this._render();
+    }));
+    on("[data-add]", () => { this._edit = { code: "", rule: { mode: "duree", heures: 0, prime: true, famille: "garde", couleur: "", role: "", groupe: "", libelle: "", prenom: false, cumulable: false, calendrier: "", journee: false, debut: "", fin: "", meme_que: "", masque: false }, isNew: true }; this._render(); });
     on("[data-close]", () => { this._edit = null; this._confirmDel = false; this._render(); });
     on("[data-ok]", () => this._okRule());
     on("[data-del]", () => { this._confirmDel = true; this._render(); });
@@ -374,7 +418,7 @@ class RotationPanel extends HTMLElement {
     const rule = { mode: g("f-mode").value, heures: Number(g("f-heures").value || 0), prime: g("f-prime").checked, famille: g("f-famille").value,
       couleur: g("f-couleur").value === "#9e9e9e" && !this._edit.rule.couleur ? "" : g("f-couleur").value, role: g("f-role").value, groupe: g("f-groupe").value.trim(),
       libelle: g("f-libelle").value.trim(), prenom: g("f-prenom").checked, cumulable: g("f-cumulable").checked, calendrier: g("f-cal").value,
-      journee: g("f-journee").checked, debut: g("f-debut").value, fin: g("f-fin").value };
+      journee: g("f-journee").checked, debut: g("f-debut").value, fin: g("f-fin").value, meme_que: g("f-meme").value, masque: g("f-masque").checked };
     const regles = { ...this._cfg.regles };
     if (ancien && ancien !== code) {
       if (Object.keys(regles).some((k) => k !== ancien && k.toUpperCase() === code.toUpperCase())) { this._msg = "Une règle porte déjà ce code."; this._render(); return; }

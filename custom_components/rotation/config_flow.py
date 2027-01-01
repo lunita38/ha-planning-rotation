@@ -59,6 +59,8 @@ def _rule_schema(d: dict, with_code: bool = False) -> vol.Schema:
     fields[vol.Required("journee", default=bool(d.get("journee", False)))] = selector.BooleanSelector()
     fields[vol.Optional("debut", description={"suggested_value": d.get("debut", "")})] = str
     fields[vol.Optional("fin", description={"suggested_value": d.get("fin", "")})] = str
+    fields[vol.Required("masque", default=bool(d.get("masque", False)))] = selector.BooleanSelector()
+    fields[vol.Optional("meme_que", description={"suggested_value": d.get("meme_que", "")})] = str
     return vol.Schema(fields)
 
 
@@ -69,7 +71,8 @@ def _clean_rule(u: dict) -> dict:
             "groupe": str(u.get("groupe") or "").strip(), "libelle": str(u.get("libelle") or "").strip(),
             "prenom": bool(u.get("prenom")), "cumulable": bool(u.get("cumulable")),
             "calendrier": str(u.get("calendrier") or "").strip(),
-            "journee": bool(u.get("journee")), "debut": str(u.get("debut") or "").strip(), "fin": str(u.get("fin") or "").strip()}
+            "journee": bool(u.get("journee")), "debut": str(u.get("debut") or "").strip(), "fin": str(u.get("fin") or "").strip(),
+            "masque": bool(u.get("masque")), "meme_que": str(u.get("meme_que") or "").strip()}
 
 
 class RotationFlow(config_entries.ConfigFlow, domain=DOMAIN):

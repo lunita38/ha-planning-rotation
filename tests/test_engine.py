@@ -121,3 +121,24 @@ def test_variantes_d_un_meme_conge_comptees_une_fois():
     cong = lambda s: {"src": "garde", "summary": s, "start": {"date": "2026-12-07"}, "end": {"date": "2026-12-08"}}
     t = en.year_totals([cong("CONGE"), cong("CA")], 2026, st)
     assert t["ca"] == 7.5
+
+
+def test_meme_que_forfait_compte_une_fois():
+    st = en.settings_from_dict({"rules": {
+        "ACT-A": {"mode": "forfait", "heures": 6, "prime": False, "famille": "autre"},
+        "ACT-B": {"mode": "forfait", "heures": 6, "prime": False, "famille": "autre", "meme_que": "ACT-A"}}})
+    jour = lambda s: {"src": "garde", "summary": s, "start": {"date": "2026-12-08"}, "end": {"date": "2026-12-09"}}
+    assert en.compute([jour("ACT-A"), jour("ACT-B")], "2026-12-01", "2026-12-31", st).days["2026-12-08"].total() == 6
+    sans = en.settings_from_dict({"rules": {k: {**v, "meme_que": ""} for k, v in {
+        "ACT-A": {"mode": "forfait", "heures": 6, "prime": False, "famille": "autre"},
+        "ACT-B": {"mode": "forfait", "heures": 6, "prime": False, "famille": "autre"}}.items()}})
+    assert en.compute([jour("ACT-A"), jour("ACT-B")], "2026-12-01", "2026-12-31", sans).days["2026-12-08"].total() == 12
+
+
+def test_meme_que_evenement_aux_memes_horaires_compte_une_fois():
+    st = en.settings_from_dict({"rules": {
+        "JOUR 7h30": {"mode": "duree", "prime": False, "famille": "garde"},
+        "JOUR": {"mode": "duree", "prime": False, "famille": "garde", "meme_que": "JOUR 7h30"}}})
+    a = lambda s: ev("garde", s, "2026-12-08T07:30:00+01:00", "2026-12-08T15:00:00+01:00")
+    r = en.compute([a("JOUR 7h30"), a("JOUR")], "2026-12-01", "2026-12-31", st)
+    assert r.days["2026-12-08"].total() == 7.5

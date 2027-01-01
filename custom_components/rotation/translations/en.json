@@ -86,7 +86,9 @@
           "calendrier": "Calendar to write this code to (empty = default)",
           "journee": "All day (no times)",
           "debut": "Start time HH:MM (optional, otherwise deduced from the calendar)",
-          "fin": "End time HH:MM (optional)"
+          "fin": "End time HH:MM (optional)",
+          "masque": "Hide from quick entry",
+          "meme_que": "Same as another code (optional)"
         },
         "data_description": {
           "code": "Titre exact de l'événement dans le calendrier, sans tenir compte des majuscules. Un code qui finit par * vaut pour tous ceux qui commencent ainsi.",
@@ -103,7 +105,9 @@
           "calendrier": "Calendar to write this code to (empty = default)",
           "journee": "All day (no times)",
           "debut": "Start time HH:MM (optional, otherwise deduced from the calendar)",
-          "fin": "End time HH:MM (optional)"
+          "fin": "End time HH:MM (optional)",
+          "masque": "Hide from quick entry",
+          "meme_que": "Same as another code (optional)"
         }
       },
       "regle_modifier": {
@@ -128,7 +132,9 @@
           "calendrier": "Calendar to write this code to (empty = default)",
           "journee": "All day (no times)",
           "debut": "Start time HH:MM (optional, otherwise deduced from the calendar)",
-          "fin": "End time HH:MM (optional)"
+          "fin": "End time HH:MM (optional)",
+          "masque": "Hide from quick entry",
+          "meme_que": "Same as another code (optional)"
         },
         "data_description": {
           "mode": "Durée : les heures sont celles de l'événement. Forfait : un nombre d'heures fixe par jour. Aucune heure : l'événement est affiché mais ne compte pas. Ignoré : comme s'il n'existait pas.",
@@ -144,7 +150,9 @@
           "calendrier": "Calendar to write this code to (empty = default)",
           "journee": "All day (no times)",
           "debut": "Start time HH:MM (optional, otherwise deduced from the calendar)",
-          "fin": "End time HH:MM (optional)"
+          "fin": "End time HH:MM (optional)",
+          "masque": "Hide from quick entry",
+          "meme_que": "Same as another code (optional)"
         }
       },
       "regle_supprimer": {
